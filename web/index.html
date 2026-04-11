@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pintu</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Pintu</h1>
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="coloring">Coloring Page</button>
+      <button class="tab-btn" data-tab="puzzle">Puzzle Effect</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="images-row">
+      <!-- Input -->
+      <div class="image-panel">
+        <div id="drop-zone">
+          <span id="drop-label">Drop an image here<br/>or click to choose</span>
+          <img id="input-img" hidden alt="Input preview" />
+        </div>
+        <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+      </div>
+
+      <!-- Arrow -->
+      <div class="arrow">→</div>
+
+      <!-- Output -->
+      <div class="image-panel output-panel">
+        <div id="output-area">
+          <img id="output-img" hidden alt="Output" />
+          <div id="spinner" hidden class="spinner"></div>
+          <p id="error-msg" hidden class="error"></p>
+        </div>
+        <button id="download-btn" disabled>⬇ Download PNG</button>
+      </div>
+    </section>
+
+    <!-- Parameters -->
+    <section id="params-section" hidden>
+
+      <!-- Coloring tab -->
+      <div class="tab-panel" data-tab="coloring">
+        <div class="param-row">
+          <label>Blur <span class="hint">(detail level)</span></label>
+          <input type="range" id="blur_sigma" min="0.5" max="5.0" step="0.1" value="1.4" />
+          <span id="blur_sigma-val" class="val">1.4</span>
+        </div>
+        <div class="param-row">
+          <label>Edge low threshold</label>
+          <input type="range" id="edge_low" min="0.04" max="0.8" step="0.01" value="0.2" />
+          <span id="edge_low-val" class="val">0.2</span>
+        </div>
+        <div class="param-row">
+          <label>Edge high threshold</label>
+          <input type="range" id="edge_high" min="0.2" max="1.0" step="0.01" value="0.6" />
+          <span id="edge_high-val" class="val">0.6</span>
+        </div>
+        <div class="param-row">
+          <label>Line thickness</label>
+          <div class="thickness-group">
+            <button class="thickness-btn" data-val="0">0</button>
+            <button class="thickness-btn active" data-val="1">1</button>
+            <button class="thickness-btn" data-val="2">2</button>
+            <button class="thickness-btn" data-val="3">3</button>
+          </div>
+          <input type="hidden" id="line_thickness" value="1" />
+        </div>
+        <div class="param-row">
+          <label>
+            <input type="checkbox" id="invert" checked />
+            Black lines on white background
+          </label>
+        </div>
+      </div>
+
+      <!-- Puzzle tab -->
+      <div class="tab-panel" data-tab="puzzle" hidden>
+        <div class="params-grid">
+          <div class="param-row">
+            <label>Rows</label>
+            <input type="range" id="rows" min="3" max="20" step="1" value="4" />
+            <span id="rows-val" class="val">4</span>
+          </div>
+          <div class="param-row">
+            <label>Columns</label>
+            <input type="range" id="cols" min="3" max="20" step="1" value="6" />
+            <span id="cols-val" class="val">6</span>
+          </div>
+          <div class="param-row">
+            <label>Tab size</label>
+            <input type="range" id="tab_size" min="0.15" max="0.45" step="0.01" value="0.3" />
+            <span id="tab_size-val" class="val">0.3</span>
+          </div>
+          <div class="param-row">
+            <label>Border width (px)</label>
+            <input type="range" id="border_width" min="0.5" max="5.0" step="0.5" value="2.0" />
+            <span id="border_width-val" class="val">2</span>
+          </div>
+          <div class="param-row">
+            <label>Border color</label>
+            <input type="color" id="border_color" value="#333333" />
+          </div>
+          <div class="param-row">
+            <label>Shadow strength</label>
+            <input type="range" id="shadow_strength" min="0.0" max="1.0" step="0.05" value="0.3" />
+            <span id="shadow_strength-val" class="val">0.3</span>
+          </div>
+          <div class="param-row">
+            <label>Jitter</label>
+            <input type="range" id="jitter" min="0.0" max="0.15" step="0.01" value="0.0" />
+            <span id="jitter-val" class="val">0</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script type="module">
+    import { initApp } from "./main.js";
+    initApp();
+  </script>
+</body>
+</html>

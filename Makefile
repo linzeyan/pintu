@@ -1,0 +1,30 @@
+.PHONY: build dev test coverage coverage-backend coverage-frontend clippy clean
+
+build:
+	@wasm-pack build crates/pintu-core --target web --out-dir ../../web/pkg
+	@cd web && pnpm run build
+
+dev:
+	@wasm-pack build crates/pintu-core --target web --out-dir ../../web/pkg --dev
+	@cd web && pnpm run dev
+
+test:
+	@RUSTC_WRAPPER= cargo test
+
+coverage-backend:
+	@RUSTC_WRAPPER= cargo llvm-cov --workspace --all-features --summary-only
+
+coverage-frontend:
+	@cd web && pnpm run coverage
+
+coverage: coverage-backend coverage-frontend
+
+clippy:
+	@RUSTC_WRAPPER= cargo clippy --workspace --all-targets --all-features
+
+clean:
+	@cargo clean
+	@rm -rf web/pkg web/dist web/node_modules
+
+serve:
+	@pnpx serve web/dist
