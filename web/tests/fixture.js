@@ -5,21 +5,28 @@ export function setupDOM() {
   document.body.innerHTML = `
     <header>
       <nav class="tab-bar">
-        <button class="tab-btn active" data-tab="coloring">Coloring Page</button>
-        <button class="tab-btn" data-tab="puzzle">Puzzle Effect</button>
+        <button class="tab-btn active" data-tab="coloring" data-i18n="tab.coloring">Coloring Page</button>
+        <button class="tab-btn" data-tab="puzzle" data-i18n="tab.puzzle">Puzzle Effect</button>
       </nav>
+      <div class="lang-switch">
+        <label for="lang-select" data-i18n="lang.label">Language</label>
+        <select id="lang-select">
+          <option value="en">English</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+      </div>
     </header>
     <main>
       <div id="drop-zone">
-        <span id="drop-label">Drop here</span>
-        <img id="input-img" hidden />
+        <span id="drop-label" data-i18n-html="drop.label">Drop here</span>
+        <img id="input-img" hidden data-i18n-alt="img.inputAlt" />
       </div>
       <input id="file-input" type="file" hidden />
       <div id="output-area">
-        <img id="output-img" hidden />
+        <img id="output-img" hidden data-i18n-alt="img.outputAlt" />
         <div id="spinner" hidden></div>
       </div>
-      <button id="download-btn" disabled>Download</button>
+      <button id="download-btn" disabled data-i18n="action.download">Download</button>
       <p id="error-msg" hidden></p>
       <section id="params-section" hidden>
         <div class="tab-panel" data-tab="coloring">
@@ -41,6 +48,8 @@ export function setupDOM() {
           <span id="cols-val">6</span>
           <input type="range" id="tab_size" value="0.3" />
           <span id="tab_size-val">0.3</span>
+          <input type="range" id="complexity" value="0.35" />
+          <span id="complexity-val">0.35</span>
           <input type="range" id="border_width" value="2.0" />
           <span id="border_width-val">2</span>
           <input type="color" id="border_color" value="#333333" />

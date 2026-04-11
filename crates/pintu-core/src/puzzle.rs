@@ -1,7 +1,7 @@
 use image::RgbaImage;
 
 use crate::{
-    bezier::{Point, generate_edge_path},
+    bezier::{EdgeProfile, Point, generate_edge_path_with_profile},
     rasterize::draw_polyline,
 };
 
@@ -9,6 +9,7 @@ pub struct PuzzleParams {
     pub rows: u8,
     pub cols: u8,
     pub tab_size: f32,
+    pub complexity: f32,
     pub border_width: f32,
     pub border_color: [u8; 3],
     pub shadow_strength: f32,
@@ -22,6 +23,7 @@ impl Default for PuzzleParams {
             rows: 4,
             cols: 6,
             tab_size: 0.3,
+            complexity: 0.35,
             border_width: 2.0,
             border_color: [0x33, 0x33, 0x33],
             shadow_strength: 0.3,
@@ -54,6 +56,8 @@ pub fn process(image: &RgbaImage, params: &PuzzleParams) -> RgbaImage {
     // For each internal edge, assign tab direction (deterministic via RNG)
     let h_tabs = build_h_tabs(rows, cols, params.seed); // horizontal edges: (rows+1) × cols
     let v_tabs = build_v_tabs(rows, cols, params.seed); // vertical edges: rows × (cols+1)
+    let mut h_shape_rng = Xorshift32::new(params.seed ^ 0xa5a5_5a5a);
+    let mut v_shape_rng = Xorshift32::new(params.seed ^ 0x5a5a_a5a5);
 
     let mut output = image.clone();
 
@@ -82,7 +86,14 @@ pub fn process(image: &RgbaImage, params: &PuzzleParams) -> RgbaImage {
             let p0 = intersections[(row * (cols + 1) + col) as usize];
             let p1 = intersections[(row * (cols + 1) + col + 1) as usize];
             let tab_dir = h_tabs[((row - 1) * cols + col) as usize];
-            let path = generate_edge_path(p0, p1, tab_dir, params.tab_size);
+            let edge_len = (p1.x - p0.x).hypot(p1.y - p0.y);
+            let profile = make_edge_profile(
+                &mut h_shape_rng,
+                params.complexity,
+                edge_len,
+                params.border_width,
+            );
+            let path = generate_edge_path_with_profile(p0, p1, tab_dir, params.tab_size, profile);
             draw_polyline(&mut output, &path, params.border_width, border_color);
         }
     }
@@ -93,7 +104,14 @@ pub fn process(image: &RgbaImage, params: &PuzzleParams) -> RgbaImage {
             let p0 = intersections[(row * (cols + 1) + col) as usize];
             let p1 = intersections[((row + 1) * (cols + 1) + col) as usize];
             let tab_dir = v_tabs[(row * (cols - 1) + col - 1) as usize];
-            let path = generate_edge_path(p0, p1, tab_dir, params.tab_size);
+            let edge_len = (p1.x - p0.x).hypot(p1.y - p0.y);
+            let profile = make_edge_profile(
+                &mut v_shape_rng,
+                params.complexity,
+                edge_len,
+                params.border_width,
+            );
+            let path = generate_edge_path_with_profile(p0, p1, tab_dir, params.tab_size, profile);
             draw_polyline(&mut output, &path, params.border_width, border_color);
         }
     }
@@ -139,7 +157,90 @@ fn build_intersections(
             pts.push(Point::new(x, y));
         }
     }
+    stabilize_intersections(&mut pts, rows, cols, img_w, img_h, piece_w, piece_h);
     pts
+}
+
+// Enforce monotonic x/y progression per row/col so neighboring edges don't cross.
+fn stabilize_intersections(
+    pts: &mut [Point],
+    rows: u32,
+    cols: u32,
+    img_w: u32,
+    img_h: u32,
+    piece_w: f32,
+    piece_h: f32,
+) {
+    let idx = |row: u32, col: u32| -> usize { (row * (cols + 1) + col) as usize };
+    let min_dx = (piece_w * 0.06).clamp(1.0, piece_w * 0.35);
+    let min_dy = (piece_h * 0.06).clamp(1.0, piece_h * 0.35);
+
+    for row in 0..=rows {
+        pts[idx(row, 0)].x = 0.0;
+        pts[idx(row, cols)].x = img_w as f32;
+        for col in 1..cols {
+            let prev = pts[idx(row, col - 1)].x;
+            pts[idx(row, col)].x = pts[idx(row, col)].x.max(prev + min_dx);
+        }
+        for col in (1..cols).rev() {
+            let next = pts[idx(row, col + 1)].x;
+            pts[idx(row, col)].x = pts[idx(row, col)].x.min(next - min_dx);
+        }
+        for col in 1..cols {
+            pts[idx(row, col)].x = pts[idx(row, col)].x.clamp(0.0, img_w as f32);
+        }
+    }
+
+    for col in 0..=cols {
+        pts[idx(0, col)].y = 0.0;
+        pts[idx(rows, col)].y = img_h as f32;
+        for row in 1..rows {
+            let prev = pts[idx(row - 1, col)].y;
+            pts[idx(row, col)].y = pts[idx(row, col)].y.max(prev + min_dy);
+        }
+        for row in (1..rows).rev() {
+            let next = pts[idx(row + 1, col)].y;
+            pts[idx(row, col)].y = pts[idx(row, col)].y.min(next - min_dy);
+        }
+        for row in 1..rows {
+            pts[idx(row, col)].y = pts[idx(row, col)].y.clamp(0.0, img_h as f32);
+        }
+    }
+}
+
+fn make_edge_profile(
+    rng: &mut Xorshift32,
+    complexity: f32,
+    edge_len: f32,
+    border_width: f32,
+) -> EdgeProfile {
+    let complexity = complexity.clamp(0.0, 1.0);
+    let safe_margin = (0.10 + (border_width * 1.5 / edge_len.max(1.0))).clamp(0.10, 0.28);
+    let max_half = (0.5 - safe_margin).clamp(0.09, 0.24);
+    let base_half = 0.145f32.min(max_half);
+    let half_jitter = (rng.next_f32() * 2.0 - 1.0) * (0.065 * complexity);
+    let half_width_t = (base_half + half_jitter).clamp(0.10, max_half);
+
+    let center_jitter = (rng.next_f32() * 2.0 - 1.0) * (0.18 * complexity);
+    let center_t =
+        (0.5 + center_jitter).clamp(safe_margin + half_width_t, 1.0 - safe_margin - half_width_t);
+
+    // Keep average protrusion tied to tab_size; complexity should mainly add shape diversity.
+    let bulge = (1.0 + (rng.next_f32() * 2.0 - 1.0) * (0.08 * complexity)).clamp(0.88, 1.12);
+    let left_shoulder =
+        (0.30 + (rng.next_f32() * 2.0 - 1.0) * (0.24 * complexity)).clamp(0.18, 0.62);
+    let right_shoulder =
+        (0.30 + (rng.next_f32() * 2.0 - 1.0) * (0.24 * complexity)).clamp(0.18, 0.62);
+    let crown = (1.16 + (rng.next_f32() * 2.0 - 1.0) * (0.26 * complexity)).clamp(1.05, 1.42);
+
+    EdgeProfile {
+        center_t,
+        half_width_t,
+        bulge,
+        left_shoulder,
+        right_shoulder,
+        crown,
+    }
 }
 
 /// Returns tab directions for horizontal internal edges.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::bezier::{Point, generate_edge_path_with_profile};
 use image::{ImageBuffer, Rgba};
 
 fn solid_image(w: u32, h: u32) -> RgbaImage {
@@ -126,6 +127,65 @@ fn test_process_different_seeds_differ() {
     assert_ne!(out1.as_raw(), out2.as_raw());
 }
 
+#[test]
+fn test_process_complexity_changes_shape() {
+    let img = solid_image(120, 90);
+    let out_simple = process(
+        &img,
+        &PuzzleParams {
+            complexity: 0.0,
+            seed: 42,
+            ..default_params()
+        },
+    );
+    let out_complex = process(
+        &img,
+        &PuzzleParams {
+            complexity: 1.0,
+            seed: 42,
+            ..default_params()
+        },
+    );
+    assert_ne!(out_simple.as_raw(), out_complex.as_raw());
+}
+
+#[test]
+fn test_complexity_changes_variation_not_tab_depth_scale() {
+    let mut rng_low = Xorshift32::new(2026);
+    let mut rng_high = Xorshift32::new(2026);
+    let low = make_edge_profile(&mut rng_low, 0.0, 100.0, 2.0);
+    let high = make_edge_profile(&mut rng_high, 1.0, 100.0, 2.0);
+
+    let low_path = generate_edge_path_with_profile(
+        Point::new(0.0, 0.0),
+        Point::new(100.0, 0.0),
+        1.0,
+        0.3,
+        low,
+    );
+    let high_path = generate_edge_path_with_profile(
+        Point::new(0.0, 0.0),
+        Point::new(100.0, 0.0),
+        1.0,
+        0.3,
+        high,
+    );
+
+    let low_depth = low_path.iter().map(|p| p.y.abs()).fold(0.0f32, f32::max);
+    let high_depth = high_path.iter().map(|p| p.y.abs()).fold(0.0f32, f32::max);
+    assert!(
+        (high_depth - low_depth).abs() <= 3.5,
+        "complexity should not behave like tab_size depth scaling"
+    );
+    assert!(
+        (high.center_t - low.center_t).abs() > 0.01
+            || (high.half_width_t - low.half_width_t).abs() > 0.01
+            || (high.left_shoulder - low.left_shoulder).abs() > 0.03
+            || (high.right_shoulder - low.right_shoulder).abs() > 0.03
+            || (high.crown - low.crown).abs() > 0.03
+    );
+}
+
 // ── build_intersections ───────────────────────────────────────────────────
 
 #[test]
@@ -161,6 +221,29 @@ fn test_intersections_with_jitter_bounded() {
     for p in &pts {
         assert!(p.x >= 0.0 && p.x <= iw as f32);
         assert!(p.y >= 0.0 && p.y <= ih as f32);
+    }
+}
+
+#[test]
+fn test_intersections_monotonic_after_stabilization() {
+    let (rows, cols) = (8u32, 12u32);
+    let (iw, ih) = (1200u32, 900u32);
+    let (pw, ph) = (iw as f32 / cols as f32, ih as f32 / rows as f32);
+    let pts = build_intersections(rows, cols, iw, ih, pw, ph, 0.15, 42);
+
+    for row in 0..=rows {
+        for col in 1..=cols {
+            let a = pts[(row * (cols + 1) + col - 1) as usize].x;
+            let b = pts[(row * (cols + 1) + col) as usize].x;
+            assert!(b > a);
+        }
+    }
+    for col in 0..=cols {
+        for row in 1..=rows {
+            let a = pts[((row - 1) * (cols + 1) + col) as usize].y;
+            let b = pts[(row * (cols + 1) + col) as usize].y;
+            assert!(b > a);
+        }
     }
 }
 

@@ -59,20 +59,31 @@ fn test_coloring_image_too_large() {
 #[test]
 fn test_puzzle_rows_too_small() {
     let png = make_png(100, 100);
-    let err = puzzle_effect_inner(&png, 2, 6, 0.3, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
+    let err =
+        puzzle_effect_inner(&png, 2, 6, 0.3, 0.35, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
     assert!(err.contains("INVALID_PARAMS"));
 }
 
 #[test]
 fn test_puzzle_cols_too_large() {
     let png = make_png(100, 100);
-    let err = puzzle_effect_inner(&png, 4, 21, 0.3, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
+    let err =
+        puzzle_effect_inner(&png, 4, 21, 0.3, 0.35, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
+    assert!(err.contains("INVALID_PARAMS"));
+}
+
+#[test]
+fn test_puzzle_complexity_out_of_range() {
+    let png = make_png(100, 100);
+    let err =
+        puzzle_effect_inner(&png, 4, 6, 0.3, 1.5, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
     assert!(err.contains("INVALID_PARAMS"));
 }
 
 #[test]
 fn test_puzzle_corrupt_image() {
-    let err = puzzle_effect_inner(b"bad", 4, 6, 0.3, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
+    let err =
+        puzzle_effect_inner(b"bad", 4, 6, 0.3, 0.35, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
     assert!(err.contains("DECODE_FAILED"));
 }
 
@@ -80,14 +91,15 @@ fn test_puzzle_corrupt_image() {
 fn test_puzzle_image_too_small_for_grid() {
     // 60×60 / 20 cols = 3px per piece < 20px minimum
     let png = make_png(60, 60);
-    let err = puzzle_effect_inner(&png, 4, 20, 0.3, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
+    let err =
+        puzzle_effect_inner(&png, 4, 20, 0.3, 0.35, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap_err();
     assert!(err.contains("IMAGE_TOO_SMALL"));
 }
 
 #[test]
 fn test_puzzle_success() {
     let png = make_png(120, 90);
-    let out = puzzle_effect_inner(&png, 3, 3, 0.3, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap();
+    let out = puzzle_effect_inner(&png, 3, 3, 0.3, 0.35, 2.0, [50, 50, 50], 0.3, 0.0, 42).unwrap();
     assert!(!out.is_empty());
 }
 
@@ -128,7 +140,7 @@ fn test_wasm_generate_coloring_page_ok() {
 #[test]
 fn test_wasm_generate_puzzle_effect_ok() {
     let png = make_png(120, 90);
-    let out = generate_puzzle_effect(&png, 3, 3, 0.3, 2.0, 50, 50, 50, 0.3, 0.0, 42).unwrap();
+    let out = generate_puzzle_effect(&png, 3, 3, 0.3, 0.35, 2.0, 50, 50, 50, 0.3, 0.0, 42).unwrap();
     assert!(!out.is_empty());
 }
 
@@ -147,7 +159,7 @@ fn test_wasm_generate_coloring_page_err() {
 
 #[test]
 fn test_wasm_generate_puzzle_effect_err() {
-    let out = generate_puzzle_effect(b"bad", 4, 6, 0.3, 2.0, 50, 50, 50, 0.3, 0.0, 42);
+    let out = generate_puzzle_effect(b"bad", 4, 6, 0.3, 0.35, 2.0, 50, 50, 50, 0.3, 0.0, 42);
     assert!(out.is_err());
 }
 

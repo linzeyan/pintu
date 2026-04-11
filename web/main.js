@@ -38,6 +38,169 @@ export function callWorker(cmd, imageData, params) {
   });
 }
 
+// ── i18n ──────────────────────────────────────────────────────────────────────
+
+const LOCALE_STORAGE_KEY = "pintu.locale";
+const TRANSLATIONS = {
+  en: {
+    "lang.label": "Language",
+    "tab.coloring": "Coloring Page",
+    "tab.puzzle": "Puzzle Effect",
+    "drop.label": "Drop an image here<br/>or click to choose",
+    "img.inputAlt": "Input preview",
+    "img.outputAlt": "Output",
+    "action.download": "⬇ Download PNG",
+    "coloring.blur": "Blur",
+    "coloring.blurHint": "(detail level)",
+    "coloring.edgeLow": "Edge low threshold",
+    "coloring.edgeHigh": "Edge high threshold",
+    "coloring.lineThickness": "Line thickness",
+    "coloring.invert": "Black lines on white background",
+    "puzzle.rows": "Rows",
+    "puzzle.cols": "Columns",
+    "puzzle.tabSize": "Tab size",
+    "puzzle.complexity": "Complexity",
+    "puzzle.borderWidth": "Border width (px)",
+    "puzzle.borderColor": "Border color",
+    "puzzle.shadow": "Shadow strength",
+    "puzzle.jitter": "Jitter",
+    "error.invalidImageFile": "Please drop an image file (PNG, JPEG, or WebP).",
+    "error.decodeFailed": "Unable to decode image. Please try another file.",
+    "error.imageTooLarge": "Image is too large (maximum size is 8192px per side).",
+    "error.imageTooSmall": "Image is too small for the current puzzle grid.",
+    "error.lowHighOrder": "Low threshold must be less than high threshold.",
+    "error.blurRange": "Blur must be between 0.5 and 5.0.",
+    "error.gridRange": "Rows and columns must be between 3 and 20.",
+    "error.complexityRange": "Complexity must be between 0.0 and 1.0.",
+  },
+  "zh-TW": {
+    "lang.label": "語言",
+    "tab.coloring": "著色頁",
+    "tab.puzzle": "拼圖效果",
+    "drop.label": "將圖片拖曳到這裡<br/>或點擊選擇",
+    "img.inputAlt": "輸入預覽",
+    "img.outputAlt": "輸出結果",
+    "action.download": "⬇ 下載 PNG",
+    "coloring.blur": "模糊",
+    "coloring.blurHint": "（細節層級）",
+    "coloring.edgeLow": "邊緣低閾值",
+    "coloring.edgeHigh": "邊緣高閾值",
+    "coloring.lineThickness": "線條粗細",
+    "coloring.invert": "白底黑線",
+    "puzzle.rows": "列數",
+    "puzzle.cols": "欄數",
+    "puzzle.tabSize": "卡榫大小",
+    "puzzle.complexity": "複雜度",
+    "puzzle.borderWidth": "邊框寬度（像素）",
+    "puzzle.borderColor": "邊框顏色",
+    "puzzle.shadow": "陰影強度",
+    "puzzle.jitter": "抖動",
+    "error.invalidImageFile": "請拖曳圖片檔（PNG、JPEG 或 WebP）。",
+    "error.decodeFailed": "圖片解碼失敗，請嘗試其他檔案。",
+    "error.imageTooLarge": "圖片太大（單邊上限 8192 像素）。",
+    "error.imageTooSmall": "圖片對目前拼圖網格來說太小。",
+    "error.lowHighOrder": "低閾值必須小於高閾值。",
+    "error.blurRange": "模糊參數必須介於 0.5 到 5.0。",
+    "error.gridRange": "列數與欄數必須介於 3 到 20。",
+    "error.complexityRange": "複雜度必須介於 0.0 到 1.0。",
+  },
+};
+
+export let currentLocale = "en";
+
+function normalizeLocale(locale) {
+  if (!locale) return "en";
+  if (locale.toLowerCase().startsWith("zh")) return "zh-TW";
+  return locale === "en" ? "en" : "en";
+}
+
+function getStoredLocale() {
+  try {
+    return localStorage.getItem(LOCALE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setStoredLocale(locale) {
+  try {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // no-op
+  }
+}
+
+function tr(key) {
+  return TRANSLATIONS[currentLocale]?.[key] ?? TRANSLATIONS.en[key] ?? key;
+}
+
+function localizeError(msg) {
+  const raw = String(msg);
+  if (raw.startsWith("DECODE_FAILED:")) return tr("error.decodeFailed");
+  if (raw.startsWith("IMAGE_TOO_LARGE:")) return tr("error.imageTooLarge");
+  if (raw.startsWith("IMAGE_TOO_SMALL:")) return tr("error.imageTooSmall");
+  if (raw.startsWith("INVALID_PARAMS: Low threshold must be less than high threshold")) {
+    return tr("error.lowHighOrder");
+  }
+  if (raw.startsWith("INVALID_PARAMS: blur_sigma must be between 0.5 and 5.0")) {
+    return tr("error.blurRange");
+  }
+  if (raw.startsWith("INVALID_PARAMS: rows/cols must be between 3 and 20")) {
+    return tr("error.gridRange");
+  }
+  if (raw.startsWith("INVALID_PARAMS: complexity must be between 0.0 and 1.0")) {
+    return tr("error.complexityRange");
+  }
+  return raw;
+}
+
+function applyLocale(locale) {
+  currentLocale = normalizeLocale(locale);
+  document.documentElement.lang = currentLocale;
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (!key) return;
+    el.textContent = tr(key);
+  });
+
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const key = el.dataset.i18nHtml;
+    if (!key) return;
+    el.innerHTML = tr(key);
+  });
+
+  document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
+    const key = el.dataset.i18nAlt;
+    if (!key) return;
+    el.setAttribute("alt", tr(key));
+  });
+
+  const select = document.getElementById("lang-select");
+  if (select && select.value !== currentLocale) {
+    select.value = currentLocale;
+  }
+}
+
+export function setLocale(locale) {
+  applyLocale(locale);
+  setStoredLocale(currentLocale);
+}
+
+export function setupI18n() {
+  const select = document.getElementById("lang-select");
+  const browserLocale =
+    typeof navigator !== "undefined" ? navigator.language : "en";
+  const initialLocale = normalizeLocale(getStoredLocale() ?? browserLocale);
+
+  applyLocale(initialLocale);
+
+  if (!select) return;
+  select.addEventListener("change", () => {
+    setLocale(select.value);
+  });
+}
+
 // ── State ─────────────────────────────────────────────────────────────────────
 
 export let currentImageData = null;
@@ -59,6 +222,7 @@ export const defaultParams = {
     rows: 4,
     cols: 6,
     tab_size: 0.3,
+    complexity: 0.35,
     border_width: 2.0,
     border_color_r: 0x33,
     border_color_g: 0x33,
@@ -84,6 +248,7 @@ export function getParams() {
       rows: parseInt(document.getElementById("rows").value),
       cols: parseInt(document.getElementById("cols").value),
       tab_size: parseFloat(document.getElementById("tab_size").value),
+      complexity: parseFloat(document.getElementById("complexity").value),
       border_width: parseFloat(document.getElementById("border_width").value),
       border_color_r: parseInt(hex.slice(1, 3), 16),
       border_color_g: parseInt(hex.slice(3, 5), 16),
@@ -135,7 +300,7 @@ export function scheduleProcess() {
 
 export async function loadFile(file) {
   if (!file || !file.type.startsWith("image/")) {
-    showError("Please drop an image file (PNG, JPEG, or WebP).");
+    showError(tr("error.invalidImageFile"));
     return;
   }
 
@@ -163,7 +328,7 @@ export function showSpinner(on) {
 
 export function showError(msg) {
   const el = document.getElementById("error-msg");
-  el.textContent = msg;
+  el.textContent = localizeError(msg);
   el.hidden = false;
 }
 
@@ -248,6 +413,7 @@ export function setupControls() {
 // ── App entry point ───────────────────────────────────────────────────────────
 
 export function initApp() {
+  setupI18n();
   setupDropZone();
   setupTabs();
   setupControls();

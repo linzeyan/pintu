@@ -49,6 +49,7 @@ pub(crate) fn puzzle_effect_inner(
     rows: u8,
     cols: u8,
     tab_size: f32,
+    complexity: f32,
     border_width: f32,
     border_color: [u8; 3],
     shadow_strength: f32,
@@ -57,6 +58,9 @@ pub(crate) fn puzzle_effect_inner(
 ) -> Result<Vec<u8>, String> {
     if !(3..=20).contains(&rows) || !(3..=20).contains(&cols) {
         return Err("INVALID_PARAMS: rows/cols must be between 3 and 20".into());
+    }
+    if !(0.0..=1.0).contains(&complexity) {
+        return Err("INVALID_PARAMS: complexity must be between 0.0 and 1.0".into());
     }
     let rgba = utils::decode_image(image_data)?;
     let (w, h) = rgba.dimensions();
@@ -71,6 +75,7 @@ pub(crate) fn puzzle_effect_inner(
         rows,
         cols,
         tab_size,
+        complexity,
         border_width,
         border_color,
         shadow_strength,
@@ -116,6 +121,7 @@ pub fn generate_puzzle_effect(
     rows: u8,
     cols: u8,
     tab_size: f32,
+    complexity: f32,
     border_width: f32,
     border_color_r: u8,
     border_color_g: u8,
@@ -129,6 +135,7 @@ pub fn generate_puzzle_effect(
         rows,
         cols,
         tab_size,
+        complexity,
         border_width,
         [border_color_r, border_color_g, border_color_b],
         shadow_strength,

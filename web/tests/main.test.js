@@ -109,7 +109,127 @@ describe("getParams (puzzle tab)", () => {
     const p = main.getParams();
     expect(p.rows).toBe(4);
     expect(p.cols).toBe(6);
+    expect(p.complexity).toBeCloseTo(0.35);
     expect(p.border_color_r).toBe(0x33);
+  });
+});
+
+// ── i18n ──────────────────────────────────────────────────────────────────────
+
+describe("i18n", () => {
+  it("setLocale updates UI text to zh-TW", () => {
+    main.setLocale("zh-TW");
+    expect(document.documentElement.lang).toBe("zh-TW");
+    expect(document.querySelector('[data-tab="coloring"]').textContent).toBe("著色頁");
+    expect(document.getElementById("download-btn").textContent).toContain("下載 PNG");
+  });
+
+  it("localizes invalid-image error message", async () => {
+    main.setLocale("zh-TW");
+    await main.loadFile(null);
+    expect(document.getElementById("error-msg").textContent).toContain("請拖曳圖片檔");
+  });
+
+  it("maps INVALID_PARAMS threshold order error", () => {
+    main.showError("INVALID_PARAMS: Low threshold must be less than high threshold");
+    expect(document.getElementById("error-msg").textContent).toContain("Low threshold");
+  });
+
+  it("maps INVALID_PARAMS blur range error", () => {
+    main.showError("INVALID_PARAMS: blur_sigma must be between 0.5 and 5.0");
+    expect(document.getElementById("error-msg").textContent).toContain("Blur must be between");
+  });
+
+  it("maps INVALID_PARAMS rows/cols range error", () => {
+    main.showError("INVALID_PARAMS: rows/cols must be between 3 and 20");
+    expect(document.getElementById("error-msg").textContent).toContain("Rows and columns");
+  });
+
+  it("maps INVALID_PARAMS complexity range error", () => {
+    main.showError("INVALID_PARAMS: complexity must be between 0.0 and 1.0");
+    expect(document.getElementById("error-msg").textContent).toContain("Complexity must be");
+  });
+
+  it("setupI18n handles localStorage getItem errors", () => {
+    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => main.setupI18n()).not.toThrow();
+    spy.mockRestore();
+  });
+
+  it("setLocale handles localStorage setItem errors", () => {
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => main.setLocale("en")).not.toThrow();
+    spy.mockRestore();
+  });
+
+  it("setupI18n wires language select change event", () => {
+    main.setupI18n();
+    const select = document.getElementById("lang-select");
+    select.value = "zh-TW";
+    select.dispatchEvent(new Event("change"));
+    expect(document.documentElement.lang).toBe("zh-TW");
+  });
+
+  it("setLocale handles empty locale input", () => {
+    main.setLocale();
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("falls back to key text when translation key is missing", () => {
+    const extra = document.createElement("span");
+    extra.setAttribute("data-i18n", "missing.key");
+    document.body.appendChild(extra);
+    main.setLocale("en");
+    expect(extra.textContent).toBe("missing.key");
+  });
+
+  it("localizes decode failed and image too small errors", () => {
+    main.showError("DECODE_FAILED: invalid image");
+    expect(document.getElementById("error-msg").textContent).toContain("Unable to decode image");
+    main.showError("IMAGE_TOO_SMALL: too small");
+    expect(document.getElementById("error-msg").textContent).toContain("Image is too small");
+  });
+
+  it("applyLocale tolerates empty i18n keys", () => {
+    const plain = document.createElement("span");
+    plain.setAttribute("data-i18n", "");
+    const html = document.createElement("span");
+    html.setAttribute("data-i18n-html", "");
+    const img = document.createElement("img");
+    img.setAttribute("data-i18n-alt", "");
+    document.body.appendChild(plain);
+    document.body.appendChild(html);
+    document.body.appendChild(img);
+
+    expect(() => main.setLocale("en")).not.toThrow();
+  });
+
+  it("setupI18n uses non-browser fallback when navigator is missing", async () => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    setupDOM();
+    mockWorker = new MockWorker();
+    vi.stubGlobal("Worker", vi.fn(() => mockWorker));
+    class FakeURLNoNav {
+      constructor(url) { this.href = String(url); }
+      toString() { return this.href; }
+      static createObjectURL = vi.fn(() => "blob:mock-url");
+      static revokeObjectURL = vi.fn();
+    }
+    vi.stubGlobal("URL", FakeURLNoNav);
+    vi.stubGlobal("navigator", undefined);
+    const freshMain = await import("../main.js");
+    expect(() => freshMain.setupI18n()).not.toThrow();
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("setupI18n returns early when language select is missing", () => {
+    document.getElementById("lang-select").remove();
+    expect(() => main.setupI18n()).not.toThrow();
   });
 });
 
@@ -173,7 +293,7 @@ describe("process", () => {
     await main.process();
 
     expect(document.getElementById("error-msg").hidden).toBe(false);
-    expect(document.getElementById("error-msg").textContent).toContain("IMAGE_TOO_LARGE");
+    expect(document.getElementById("error-msg").textContent).toContain("Image is too large");
   });
 
   it("revokes previous blob URL before creating new one", async () => {

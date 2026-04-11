@@ -33,6 +33,7 @@ export async function handleMessage({ cmd, imageData, params }, postFn) {
       params.rows,
       params.cols,
       params.tab_size,
+      params.complexity,
       params.border_width,
       params.border_color_r,
       params.border_color_g,
