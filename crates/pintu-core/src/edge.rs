@@ -60,13 +60,24 @@ fn sobel_gradients(buf: &[f32], w: u32, h: u32) -> (Vec<f32>, Vec<u8>) {
         }
     }
 
-    // Normalize magnitude to [0.0, 1.0]
-    let max_mag = magnitude.iter().cloned().fold(0.0f32, f32::max);
-    if max_mag > 0.0 {
-        magnitude.iter_mut().for_each(|v| *v /= max_mag);
-    }
+    normalize_magnitude_robust(&mut magnitude);
 
     (magnitude, direction)
+}
+
+// Normalize gradient magnitudes to [0.0, 1.0] using a high percentile
+// instead of raw max, so a few extreme pixels don't suppress all other edges.
+fn normalize_magnitude_robust(magnitude: &mut [f32]) {
+    let mut nonzero: Vec<f32> = magnitude.iter().copied().filter(|&v| v > 0.0).collect();
+    if nonzero.is_empty() {
+        return;
+    }
+    nonzero.sort_by(|a, b| a.total_cmp(b));
+    let idx = ((nonzero.len() - 1) * 995) / 1000;
+    let scale = nonzero[idx].max(1e-6);
+    magnitude
+        .iter_mut()
+        .for_each(|v| *v = (*v / scale).clamp(0.0, 1.0));
 }
 
 // ── Non-Maximum Suppression ────────────────────────────────────────────────────

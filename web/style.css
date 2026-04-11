@@ -201,6 +201,15 @@ main {
   text-align: center;
 }
 
+#error-msg {
+  width: 100%;
+  max-width: 1100px;
+  margin: -0.25rem auto 0;
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+  background: color-mix(in srgb, var(--error) 10%, white);
+  border-radius: var(--radius);
+}
+
 /* ── Parameters ────────────────────────────────────────────── */
 
 #params-section {

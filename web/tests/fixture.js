@@ -18,9 +18,9 @@ export function setupDOM() {
       <div id="output-area">
         <img id="output-img" hidden />
         <div id="spinner" hidden></div>
-        <p id="error-msg" hidden></p>
       </div>
       <button id="download-btn" disabled>Download</button>
+      <p id="error-msg" hidden></p>
       <section id="params-section" hidden>
         <div class="tab-panel" data-tab="coloring">
           <input type="range" id="blur_sigma" value="1.4" />

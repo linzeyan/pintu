@@ -29,14 +29,12 @@ pub fn process(image: &RgbaImage, params: &ColoringParams) -> GrayImage {
     let gray = to_grayscale_f32(image);
     let blurred = gaussian_blur(&gray, w, h, params.blur_sigma);
     let edges = canny(&blurred, w, h, params.edge_low, params.edge_high);
-
-    let inverted: Vec<u8> = if params.invert {
-        edges.iter().map(|&v| 255 - v).collect()
+    let thickened_edges = dilate(&edges, w, h, params.line_thickness);
+    let final_buf: Vec<u8> = if params.invert {
+        thickened_edges.iter().map(|&v| 255 - v).collect()
     } else {
-        edges
+        thickened_edges
     };
-
-    let final_buf = dilate(&inverted, w, h, params.line_thickness);
     ImageBuffer::from_raw(w, h, final_buf).expect("buffer size mismatch")
 }
 

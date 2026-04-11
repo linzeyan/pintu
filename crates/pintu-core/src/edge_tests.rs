@@ -192,3 +192,12 @@ fn test_angle_near_180_maps_to_dir0() {
     let has_dir0 = dir.contains(&0);
     assert!(has_dir0);
 }
+
+#[test]
+fn test_robust_normalization_resists_single_outlier() {
+    let mut mag = vec![1.0f32; 100];
+    mag.push(1000.0);
+    normalize_magnitude_robust(&mut mag);
+    let regular_avg = mag[..100].iter().sum::<f32>() / 100.0;
+    assert!(regular_avg > 0.9);
+}

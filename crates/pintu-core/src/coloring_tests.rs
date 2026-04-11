@@ -100,6 +100,44 @@ fn test_process_zero_thickness_no_extra_dilation() {
 }
 
 #[test]
+fn test_line_thickness_thickens_black_lines_when_inverted() {
+    let w = 40u32;
+    let h = 30u32;
+    let mut img = RgbaImage::new(w, h);
+    for y in 0..h {
+        for x in 0..w {
+            let v = if x < w / 2 { 0 } else { 255 };
+            img.put_pixel(x, y, Rgba([v, v, v, 255]));
+        }
+    }
+
+    let thin = process(
+        &img,
+        &ColoringParams {
+            blur_sigma: 0.5,
+            edge_low: 0.1,
+            edge_high: 0.3,
+            line_thickness: 0,
+            invert: true,
+        },
+    );
+    let thick = process(
+        &img,
+        &ColoringParams {
+            blur_sigma: 0.5,
+            edge_low: 0.1,
+            edge_high: 0.3,
+            line_thickness: 2,
+            invert: true,
+        },
+    );
+
+    let thin_black = thin.pixels().filter(|p| p[0] == 0).count();
+    let thick_black = thick.pixels().filter(|p| p[0] == 0).count();
+    assert!(thick_black > thin_black);
+}
+
+#[test]
 fn test_process_with_edge_image() {
     // Create an image with a hard edge (left half black, right half white).
     let w = 30u32;
