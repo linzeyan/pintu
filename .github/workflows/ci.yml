@@ -36,7 +36,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Build project
-        run: make install && make build && rm -f web/dist/pkg/.gitignore web/dist/pkg/package.json
+        run: make build && make install && rm -f web/dist/pkg/.gitignore web/dist/pkg/package.json
 
       - name: Deploy to gh-pages
         uses: peaceiris/actions-gh-pages@v3
