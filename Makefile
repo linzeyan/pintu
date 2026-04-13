@@ -1,8 +1,23 @@
-.PHONY: build dev test coverage coverage-backend coverage-frontend clippy clean
+WASM_CORE_MANIFEST ?= crates/pintu-core/Cargo.toml
+
+all: build
+
+fmt:
+	@pnpm --dir web format
+	@cargo fmt --manifest-path $(WASM_CORE_MANIFEST)
+
+lint: fmt
+	@pnpm --dir web lint
+	@cargo clippy --manifest-path $(WASM_CORE_MANIFEST) -- -D warnings
 
 build:
 	@wasm-pack build crates/pintu-core --target web --out-dir ../../web/pkg
-	@cd web && pnpm run build
+	@pnpm --dir web build
+
+install:
+	@command -v pnpm >/dev/null || (npm install -g pnpm)
+	@pnpm --dir web install
+	@pnpm --dir web build
 
 dev:
 	@wasm-pack build crates/pintu-core --target web --out-dir ../../web/pkg --dev

@@ -1,141 +1,153 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pintu</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <header>
-    <h1>Pintu</h1>
-    <nav class="tab-bar">
-      <button class="tab-btn active" data-tab="coloring" data-i18n="tab.coloring">Coloring Page</button>
-      <button class="tab-btn" data-tab="puzzle" data-i18n="tab.puzzle">Puzzle Effect</button>
-    </nav>
-    <div class="lang-switch">
-      <label for="lang-select" data-i18n="lang.label">Language</label>
-      <select id="lang-select">
-        <option value="en">English</option>
-        <option value="zh-TW">繁體中文</option>
-      </select>
-    </div>
-  </header>
-
-  <main>
-    <section class="images-row">
-      <!-- Input -->
-      <div class="image-panel">
-        <div id="drop-zone">
-          <span id="drop-label" data-i18n-html="drop.label">Drop an image here<br/>or click to choose</span>
-          <img id="input-img" hidden alt="Input preview" data-i18n-alt="img.inputAlt" />
-        </div>
-        <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pintu</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Pintu</h1>
+      <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="coloring" data-i18n="tab.coloring">
+          Coloring Page
+        </button>
+        <button class="tab-btn" data-tab="puzzle" data-i18n="tab.puzzle">Puzzle Effect</button>
+      </nav>
+      <div class="lang-switch">
+        <label for="lang-select" data-i18n="lang.label">Language</label>
+        <select id="lang-select">
+          <option value="en">English</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
       </div>
+    </header>
 
-      <!-- Arrow -->
-      <div class="arrow">→</div>
+    <main>
+      <section class="images-row">
+        <!-- Input -->
+        <div class="image-panel">
+          <div id="drop-zone">
+            <span id="drop-label" data-i18n-html="drop.label"
+              >Drop an image here<br />or click to choose</span
+            >
+            <img id="input-img" hidden alt="Input preview" data-i18n-alt="img.inputAlt" />
+          </div>
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+        </div>
 
-      <!-- Output -->
-      <div class="image-panel output-panel">
-        <div id="output-area">
-          <img id="output-img" hidden alt="Output" data-i18n-alt="img.outputAlt" />
-          <div id="spinner" hidden class="spinner"></div>
-        </div>
-        <button id="download-btn" disabled data-i18n="action.download">⬇ Download PNG</button>
-      </div>
-    </section>
-    <p id="error-msg" hidden class="error"></p>
+        <!-- Arrow -->
+        <div class="arrow">→</div>
 
-    <!-- Parameters -->
-    <section id="params-section" hidden>
+        <!-- Output -->
+        <div class="image-panel output-panel">
+          <div id="output-area">
+            <img id="output-img" hidden alt="Output" data-i18n-alt="img.outputAlt" />
+            <div id="spinner" hidden class="spinner"></div>
+          </div>
+          <button id="download-btn" disabled data-i18n="action.download">⬇ Download PNG</button>
+        </div>
+      </section>
+      <p id="error-msg" hidden class="error"></p>
 
-      <!-- Coloring tab -->
-      <div class="tab-panel" data-tab="coloring">
-        <div class="param-row">
-          <label><span data-i18n="coloring.blur">Blur</span> <span class="hint" data-i18n="coloring.blurHint">(detail level)</span></label>
-          <input type="range" id="blur_sigma" min="0.5" max="5.0" step="0.1" value="1.4" />
-          <span id="blur_sigma-val" class="val">1.4</span>
-        </div>
-        <div class="param-row">
-          <label data-i18n="coloring.edgeLow">Edge low threshold</label>
-          <input type="range" id="edge_low" min="0.04" max="0.8" step="0.01" value="0.2" />
-          <span id="edge_low-val" class="val">0.2</span>
-        </div>
-        <div class="param-row">
-          <label data-i18n="coloring.edgeHigh">Edge high threshold</label>
-          <input type="range" id="edge_high" min="0.2" max="1.0" step="0.01" value="0.6" />
-          <span id="edge_high-val" class="val">0.6</span>
-        </div>
-        <div class="param-row">
-          <label data-i18n="coloring.lineThickness">Line thickness</label>
-          <div class="thickness-group">
-            <button class="thickness-btn" data-val="0">0</button>
-            <button class="thickness-btn active" data-val="1">1</button>
-            <button class="thickness-btn" data-val="2">2</button>
-            <button class="thickness-btn" data-val="3">3</button>
-          </div>
-          <input type="hidden" id="line_thickness" value="1" />
-        </div>
-        <div class="param-row">
-          <label>
-            <input type="checkbox" id="invert" checked />
-            <span data-i18n="coloring.invert">Black lines on white background</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Puzzle tab -->
-      <div class="tab-panel" data-tab="puzzle" hidden>
-        <div class="params-grid">
+      <!-- Parameters -->
+      <section id="params-section" hidden>
+        <!-- Coloring tab -->
+        <div class="tab-panel" data-tab="coloring">
           <div class="param-row">
-            <label data-i18n="puzzle.rows">Rows</label>
-            <input type="range" id="rows" min="3" max="20" step="1" value="4" />
-            <span id="rows-val" class="val">4</span>
+            <label
+              ><span data-i18n="coloring.blur">Blur</span>
+              <span class="hint" data-i18n="coloring.blurHint">(detail level)</span></label
+            >
+            <input type="range" id="blur_sigma" min="0.5" max="5.0" step="0.1" value="1.4" />
+            <span id="blur_sigma-val" class="val">1.4</span>
           </div>
           <div class="param-row">
-            <label data-i18n="puzzle.cols">Columns</label>
-            <input type="range" id="cols" min="3" max="20" step="1" value="6" />
-            <span id="cols-val" class="val">6</span>
+            <label data-i18n="coloring.edgeLow">Edge low threshold</label>
+            <input type="range" id="edge_low" min="0.04" max="0.8" step="0.01" value="0.2" />
+            <span id="edge_low-val" class="val">0.2</span>
           </div>
           <div class="param-row">
-            <label data-i18n="puzzle.tabSize">Tab size</label>
-            <input type="range" id="tab_size" min="0.15" max="0.45" step="0.01" value="0.3" />
-            <span id="tab_size-val" class="val">0.3</span>
+            <label data-i18n="coloring.edgeHigh">Edge high threshold</label>
+            <input type="range" id="edge_high" min="0.2" max="1.0" step="0.01" value="0.6" />
+            <span id="edge_high-val" class="val">0.6</span>
           </div>
           <div class="param-row">
-            <label data-i18n="puzzle.complexity">Complexity</label>
-            <input type="range" id="complexity" min="0.0" max="1.0" step="0.01" value="0.35" />
-            <span id="complexity-val" class="val">0.35</span>
+            <label data-i18n="coloring.lineThickness">Line thickness</label>
+            <div class="thickness-group">
+              <button class="thickness-btn" data-val="0">0</button>
+              <button class="thickness-btn active" data-val="1">1</button>
+              <button class="thickness-btn" data-val="2">2</button>
+              <button class="thickness-btn" data-val="3">3</button>
+            </div>
+            <input type="hidden" id="line_thickness" value="1" />
           </div>
           <div class="param-row">
-            <label data-i18n="puzzle.borderWidth">Border width (px)</label>
-            <input type="range" id="border_width" min="0.5" max="5.0" step="0.5" value="2.0" />
-            <span id="border_width-val" class="val">2</span>
-          </div>
-          <div class="param-row">
-            <label data-i18n="puzzle.borderColor">Border color</label>
-            <input type="color" id="border_color" value="#333333" />
-          </div>
-          <div class="param-row">
-            <label data-i18n="puzzle.shadow">Shadow strength</label>
-            <input type="range" id="shadow_strength" min="0.0" max="1.0" step="0.05" value="0.3" />
-            <span id="shadow_strength-val" class="val">0.3</span>
-          </div>
-          <div class="param-row">
-            <label data-i18n="puzzle.jitter">Jitter</label>
-            <input type="range" id="jitter" min="0.0" max="0.15" step="0.01" value="0.0" />
-            <span id="jitter-val" class="val">0</span>
+            <label>
+              <input type="checkbox" id="invert" checked />
+              <span data-i18n="coloring.invert">Black lines on white background</span>
+            </label>
           </div>
         </div>
-      </div>
 
-    </section>
-  </main>
+        <!-- Puzzle tab -->
+        <div class="tab-panel" data-tab="puzzle" hidden>
+          <div class="params-grid">
+            <div class="param-row">
+              <label data-i18n="puzzle.rows">Rows</label>
+              <input type="range" id="rows" min="3" max="20" step="1" value="4" />
+              <span id="rows-val" class="val">4</span>
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.cols">Columns</label>
+              <input type="range" id="cols" min="3" max="20" step="1" value="6" />
+              <span id="cols-val" class="val">6</span>
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.tabSize">Tab size</label>
+              <input type="range" id="tab_size" min="0.15" max="0.45" step="0.01" value="0.3" />
+              <span id="tab_size-val" class="val">0.3</span>
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.complexity">Complexity</label>
+              <input type="range" id="complexity" min="0.0" max="1.0" step="0.01" value="0.35" />
+              <span id="complexity-val" class="val">0.35</span>
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.borderWidth">Border width (px)</label>
+              <input type="range" id="border_width" min="0.5" max="5.0" step="0.5" value="2.0" />
+              <span id="border_width-val" class="val">2</span>
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.borderColor">Border color</label>
+              <input type="color" id="border_color" value="#333333" />
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.shadow">Shadow strength</label>
+              <input
+                type="range"
+                id="shadow_strength"
+                min="0.0"
+                max="1.0"
+                step="0.05"
+                value="0.3"
+              />
+              <span id="shadow_strength-val" class="val">0.3</span>
+            </div>
+            <div class="param-row">
+              <label data-i18n="puzzle.jitter">Jitter</label>
+              <input type="range" id="jitter" min="0.0" max="0.15" step="0.01" value="0.0" />
+              <span id="jitter-val" class="val">0</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
 
-  <script type="module">
-    import { initApp } from "./main.js";
-    initApp();
-  </script>
-</body>
+    <script type="module">
+      import { initApp } from "./main.js";
+      initApp();
+    </script>
+  </body>
 </html>

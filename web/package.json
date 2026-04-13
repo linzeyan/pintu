@@ -6,15 +6,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node -e \"const fs=require('node:fs');const p=require('node:path');const base=p.dirname(process.env.npm_package_json);fs.rmSync(p.join(base,'dist','pkg'),{recursive:true,force:true});fs.cpSync(p.join(base,'pkg'),p.join(base,'dist','pkg'),{recursive:true});\"",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "eslint --fix --quiet",
+    "format": "prettier --write '*.{ts,tsx,css,json,html,js}' --log-level error",
     "coverage": "vitest run --coverage"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^2.0.0",
+    "eslint": "^10.2.0",
     "jsdom": "^29.0.1",
+    "prettier": "^3.8.2",
     "vite": "^5.0.0",
     "vite-plugin-top-level-await": "^1.4.0",
     "vite-plugin-wasm": "^3.3.0",

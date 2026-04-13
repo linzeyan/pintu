@@ -189,8 +189,7 @@ export function setLocale(locale) {
 
 export function setupI18n() {
   const select = document.getElementById("lang-select");
-  const browserLocale =
-    typeof navigator !== "undefined" ? navigator.language : "en";
+  const browserLocale = typeof navigator !== "undefined" ? navigator.language : "en";
   const initialLocale = normalizeLocale(getStoredLocale() ?? browserLocale);
 
   applyLocale(initialLocale);
@@ -204,7 +203,9 @@ export function setupI18n() {
 // ── State ─────────────────────────────────────────────────────────────────────
 
 export let currentImageData = null;
-export function setImageData(data) { currentImageData = data; }
+export function setImageData(data) {
+  currentImageData = data;
+}
 let currentBlob = null;
 export let activeTab = "coloring";
 let debounceTimer = null;
@@ -358,9 +359,7 @@ export function setupDropZone() {
   });
 
   document.addEventListener("paste", (e) => {
-    const item = [...(e.clipboardData?.items ?? [])].find((i) =>
-      i.type.startsWith("image/")
-    );
+    const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith("image/"));
     if (item) loadFile(item.getAsFile());
   });
 }

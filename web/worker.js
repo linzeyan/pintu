@@ -24,7 +24,7 @@ export async function handleMessage({ cmd, imageData, params }, postFn) {
       params.edge_low,
       params.edge_high,
       params.line_thickness,
-      params.invert
+      params.invert,
     );
     postFn({ result }, [result.buffer]);
   } else if (cmd === "puzzle") {
@@ -40,7 +40,7 @@ export async function handleMessage({ cmd, imageData, params }, postFn) {
       params.border_color_b,
       params.shadow_strength,
       params.jitter,
-      params.seed
+      params.seed,
     );
     postFn({ result }, [result.buffer]);
   } else if (cmd === "dimensions") {

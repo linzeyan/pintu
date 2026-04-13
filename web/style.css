@@ -1,4 +1,10 @@
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
 :root {
   --bg: #f5f5f5;
@@ -10,11 +16,14 @@
   --muted: #888;
   --error: #c0392b;
   --radius: 8px;
-  --shadow: 0 1px 4px rgba(0,0,0,0.10);
+  --shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
 body {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -69,7 +78,9 @@ header h1 {
   cursor: pointer;
   font-size: 0.9rem;
   color: var(--muted);
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 .tab-btn.active {
@@ -127,7 +138,9 @@ main {
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
   position: relative;
 }
 
@@ -194,8 +207,13 @@ main {
   transition: background 0.15s;
 }
 
-#download-btn:hover:not(:disabled) { background: var(--accent-hover); }
-#download-btn:disabled { opacity: 0.4; cursor: default; }
+#download-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+#download-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 
 /* ── Spinner ───────────────────────────────────────────────── */
 
@@ -208,7 +226,11 @@ main {
   animation: spin 0.7s linear infinite;
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 /* ── Error ─────────────────────────────────────────────────── */
 
@@ -257,12 +279,12 @@ main {
   font-size: 0.8rem;
 }
 
-.param-row input[type=range] {
+.param-row input[type="range"] {
   flex: 1;
   accent-color: var(--accent);
 }
 
-.param-row input[type=color] {
+.param-row input[type="color"] {
   width: 48px;
   height: 32px;
   border: 1px solid var(--border);
@@ -295,7 +317,9 @@ main {
   cursor: pointer;
   font-size: 0.85rem;
   color: var(--muted);
-  transition: background 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s;
 }
 
 .thickness-btn.active {
@@ -317,10 +341,24 @@ main {
 /* ── Responsive ────────────────────────────────────────────── */
 
 @media (max-width: 700px) {
-  header { gap: 0.75rem; flex-wrap: wrap; }
-  .lang-switch { width: 100%; justify-content: flex-end; }
-  .images-row { flex-direction: column; }
-  .arrow { transform: rotate(90deg); }
-  .params-grid { grid-template-columns: 1fr; }
-  .param-row label { min-width: 140px; }
+  header {
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  .lang-switch {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .images-row {
+    flex-direction: column;
+  }
+  .arrow {
+    transform: rotate(90deg);
+  }
+  .params-grid {
+    grid-template-columns: 1fr;
+  }
+  .param-row label {
+    min-width: 140px;
+  }
 }

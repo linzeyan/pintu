@@ -64,7 +64,7 @@ describe("handleMessage", () => {
       { cmd: "coloring", imageData: new Uint8Array(), params: {} },
       postFn
     );
-    const [_data, transfer] = postFn.mock.calls[0];
+    const [, transfer] = postFn.mock.calls[0];
     expect(Array.isArray(transfer)).toBe(true);
   });
 
