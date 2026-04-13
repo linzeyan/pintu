@@ -12,7 +12,6 @@ lint: fmt
 
 build:
 	@wasm-pack build crates/pintu-core --target web --out-dir ../../web/pkg
-	@pnpm --dir web build
 
 install:
 	@command -v pnpm >/dev/null || (npm install -g pnpm)
