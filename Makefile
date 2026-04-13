@@ -11,6 +11,7 @@ lint: fmt
 	@cargo clippy --manifest-path $(WASM_CORE_MANIFEST) -- -D warnings
 
 build:
+	@command -v wasm-pack >/dev/null || (cargo install wasm-pack)
 	@wasm-pack build crates/pintu-core --target web --out-dir ../../web/pkg
 
 install:
