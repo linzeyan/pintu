@@ -114,6 +114,23 @@ describe("opening a photo", () => {
     expect(worker.sent[0].file.name).toBe("pasted.png");
   });
 
+  it("ignores a paste or a drop that holds no file", () => {
+    document.dispatchEvent(transfer("paste", "clipboardData", []));
+    document.dispatchEvent(transfer("drop", "dataTransfer", []));
+    expect(worker.sent).toEqual([]);
+    expect($("#welcome").hidden).toBe(false);
+  });
+
+  it("keeps showing where to drop until the photo is dragged off the page", () => {
+    const leave = (relatedTarget) =>
+      document.dispatchEvent(Object.assign(new Event("dragleave"), { relatedTarget }));
+    document.dispatchEvent(transfer("dragover", "dataTransfer", []));
+    leave($("header"));
+    expect(document.body.classList.contains("dropping")).toBe(true);
+    leave(null);
+    expect(document.body.classList.contains("dropping")).toBe(false);
+  });
+
   it("explains a file that cannot be opened and keeps the photo before it", async () => {
     await openPhoto();
     choose("notes.txt");
@@ -209,6 +226,22 @@ describe("taking the picture away", () => {
     expect(window.print).toHaveBeenCalledOnce();
     expect($("#paper").textContent).toContain("landscape");
     expect($("#print-sheet").getAttribute("src")).toBe("blob:picture");
+  });
+
+  it("prints an upright picture on upright paper", async () => {
+    await openPhoto();
+    await pick("#print");
+    await worker.answer({ result: { blob: new Blob(["png"]), width: 2480, height: 3508 } });
+    expect($("#paper").textContent).toContain("portrait");
+  });
+
+  it("does not print a picture whose options were changed while it was made", async () => {
+    await openPhoto();
+    await pick("#print");
+    await pick("#coloring-options input[name=line][value='2']");
+    await worker.answer();
+    expect(window.print).not.toHaveBeenCalled();
+    expect($("#print-sheet").hasAttribute("src")).toBe(false);
   });
 
   it("forgets the printed picture once the options change", async () => {
