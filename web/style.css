@@ -338,6 +338,25 @@ main {
   gap: 0 2rem;
 }
 
+/* ── Footer ────────────────────────────────────────────────── */
+
+footer {
+  padding: 0 1.5rem 1.5rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+footer a {
+  display: inline-block;
+  padding: 0.75rem 1rem;
+  color: #666;
+  text-underline-offset: 3px;
+}
+
+footer a:hover {
+  color: var(--text);
+}
+
 /* ── Responsive ────────────────────────────────────────────── */
 
 @media (max-width: 700px) {

@@ -50,6 +50,8 @@ const TRANSLATIONS = {
     "img.inputAlt": "Input preview",
     "img.outputAlt": "Output",
     "action.download": "⬇ Download PNG",
+    "footer.sponsor": "Sponsor",
+    "footer.sponsorUrl": "https://linzeyan.github.io/support/",
     "coloring.blur": "Blur",
     "coloring.blurHint": "(detail level)",
     "coloring.edgeLow": "Edge low threshold",
@@ -81,6 +83,8 @@ const TRANSLATIONS = {
     "img.inputAlt": "輸入預覽",
     "img.outputAlt": "輸出結果",
     "action.download": "⬇ 下載 PNG",
+    "footer.sponsor": "贊助開發",
+    "footer.sponsorUrl": "https://linzeyan.github.io/zh-tw/support/",
     "coloring.blur": "模糊",
     "coloring.blurHint": "（細節層級）",
     "coloring.edgeLow": "邊緣低閾值",
@@ -174,6 +178,10 @@ function applyLocale(locale) {
     const key = el.dataset.i18nAlt;
     if (!key) return;
     el.setAttribute("alt", tr(key));
+  });
+
+  document.querySelectorAll("[data-i18n-href]").forEach((el) => {
+    el.setAttribute("href", tr(el.dataset.i18nHref));
   });
 
   const select = document.getElementById("lang-select");

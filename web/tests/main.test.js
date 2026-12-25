@@ -124,6 +124,14 @@ describe("i18n", () => {
     expect(document.getElementById("download-btn").textContent).toContain("下載 PNG");
   });
 
+  it("sends readers to the support page in the language they are reading", () => {
+    const link = document.querySelector("footer a");
+    main.setLocale("en");
+    expect(link.getAttribute("href")).toBe("https://linzeyan.github.io/support/");
+    main.setLocale("zh-TW");
+    expect(link.getAttribute("href")).toBe("https://linzeyan.github.io/zh-tw/support/");
+  });
+
   it("localizes invalid-image error message", async () => {
     main.setLocale("zh-TW");
     await main.loadFile(null);

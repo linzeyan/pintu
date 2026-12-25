@@ -60,5 +60,8 @@ export function setupDOM() {
         </div>
       </section>
     </main>
+    <footer>
+      <a href="#" data-i18n="footer.sponsor" data-i18n-href="footer.sponsorUrl">Sponsor</a>
+    </footer>
   `;
 }
