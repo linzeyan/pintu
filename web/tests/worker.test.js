@@ -1,228 +1,140 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
-// ── Mock WASM module ──────────────────────────────────────────────────────────
+const CORE = readFileSync("pkg/pintu_core_bg.wasm");
+const replies = [];
+let photo;
 
-const mockInit = vi.fn().mockResolvedValue(undefined);
-const mockGenerateColoringPage = vi.fn(() => new Uint8Array([1, 2, 3]));
-const mockGeneratePuzzleEffect = vi.fn(() => new Uint8Array([4, 5, 6]));
-const mockGetImageDimensions = vi.fn(() => new Uint32Array([100, 80]));
+class FakeCanvas {
+  constructor(width, height) {
+    Object.assign(this, { width, height });
+  }
 
-vi.mock("../pkg/pintu_core.js", () => ({
-  default: mockInit,
-  generate_coloring_page: mockGenerateColoringPage,
-  generate_puzzle_effect: mockGeneratePuzzleEffect,
-  get_image_dimensions: mockGetImageDimensions,
-}));
-
-// Import handleMessage AFTER vi.mock is hoisted.
-const { handleMessage } = await import("../worker.js");
-
-// ── Tests ─────────────────────────────────────────────────────────────────────
-
-describe("handleMessage", () => {
-  let postFn;
-
-  beforeEach(() => {
-    postFn = vi.fn();
-    vi.clearAllMocks();
-    // Re-mock to return resolved value after reset
-    mockInit.mockResolvedValue(undefined);
-    mockGenerateColoringPage.mockReturnValue(new Uint8Array([1, 2, 3]));
-    mockGeneratePuzzleEffect.mockReturnValue(new Uint8Array([4, 5, 6]));
-    mockGetImageDimensions.mockReturnValue(new Uint32Array([100, 80]));
-  });
-
-  // ── coloring command ────────────────────────────────────────────────────────
-
-  it("coloring: calls generate_coloring_page with correct params", async () => {
-    const params = {
-      blur_sigma: 1.4,
-      edge_low: 0.2,
-      edge_high: 0.6,
-      line_thickness: 1,
-      invert: true,
+  getContext() {
+    return {
+      fillRect: () => {},
+      drawImage: () => {},
+      getImageData: (x, y, width, height) => {
+        const data = new Uint8ClampedArray(width * height * 4);
+        for (let i = 0; i < width * height; i += 1) {
+          const light = i % width < width / 2 ? 230 : 60;
+          data.set([light, light, light, 255], i * 4);
+        }
+        return { data };
+      },
+      putImageData: (image) => {
+        this.image = image;
+      },
     };
-    const imageData = new Uint8Array([0, 1, 2]);
-    await handleMessage({ cmd: "coloring", imageData, params }, postFn);
+  }
 
-    expect(mockGenerateColoringPage).toHaveBeenCalledWith(
-      imageData,
-      params.blur_sigma,
-      params.edge_low,
-      params.edge_high,
-      params.line_thickness,
-      params.invert
-    );
-    expect(postFn).toHaveBeenCalledWith(
-      expect.objectContaining({ result: expect.any(Uint8Array) }),
-      expect.any(Array)
-    );
+  transferToImageBitmap() {
+    return { width: this.width, height: this.height, data: this.image.data };
+  }
+
+  convertToBlob() {
+    return Promise.resolve({ width: this.width, height: this.height });
+  }
+}
+
+const post = async (message) => {
+  const id = replies.length + 1;
+  const count = replies.length;
+  self.onmessage({ data: { id, ...message } });
+  await vi.waitFor(() => expect(replies).toHaveLength(count + 1), 10000);
+  return replies.at(-1);
+};
+
+const COLORING = { mode: "coloring", options: { detail: 1, line: 1 } };
+const PUZZLE = {
+  mode: "puzzle",
+  options: { pieces: 3, wobble: 0.04, depth: 0.5, line: 0, color: "#ff0000", seed: 7 },
+};
+
+beforeAll(async () => {
+  vi.stubGlobal("OffscreenCanvas", FakeCanvas);
+  vi.stubGlobal(
+    "ImageData",
+    class {
+      constructor(data, width, height) {
+        Object.assign(this, { data, width, height });
+      }
+    },
+  );
+  vi.stubGlobal("createImageBitmap", async (file) => {
+    if (file.broken) throw new Error("cannot decode");
+    return { ...file, close: () => {} };
   });
-
-  it("coloring: result buffer is transferred", async () => {
-    await handleMessage(
-      { cmd: "coloring", imageData: new Uint8Array(), params: {} },
-      postFn
-    );
-    const [, transfer] = postFn.mock.calls[0];
-    expect(Array.isArray(transfer)).toBe(true);
+  vi.stubGlobal("fetch", async () => {
+    return new Response(CORE, { headers: { "Content-Type": "application/wasm" } });
   });
-
-  // ── puzzle command ──────────────────────────────────────────────────────────
-
-  it("puzzle: calls generate_puzzle_effect with correct params", async () => {
-    const params = {
-      rows: 4,
-      cols: 6,
-      tab_size: 0.3,
-      complexity: 0.35,
-      border_width: 2.0,
-      border_color_r: 51,
-      border_color_g: 51,
-      border_color_b: 51,
-      shadow_strength: 0.3,
-      jitter: 0.0,
-      seed: 42,
-    };
-    await handleMessage({ cmd: "puzzle", imageData: new Uint8Array(), params }, postFn);
-
-    expect(mockGeneratePuzzleEffect).toHaveBeenCalledWith(
-      expect.any(Uint8Array),
-      params.rows,
-      params.cols,
-      params.tab_size,
-      params.complexity,
-      params.border_width,
-      params.border_color_r,
-      params.border_color_g,
-      params.border_color_b,
-      params.shadow_strength,
-      params.jitter,
-      params.seed
-    );
-    expect(postFn).toHaveBeenCalledWith(
-      expect.objectContaining({ result: expect.any(Uint8Array) }),
-      expect.any(Array)
-    );
-  });
-
-  // ── dimensions command ──────────────────────────────────────────────────────
-
-  it("dimensions: calls get_image_dimensions and posts dims", async () => {
-    await handleMessage(
-      { cmd: "dimensions", imageData: new Uint8Array([0]), params: {} },
-      postFn
-    );
-
-    expect(mockGetImageDimensions).toHaveBeenCalled();
-    expect(postFn).toHaveBeenCalledWith(
-      expect.objectContaining({ dims: [100, 80] })
-    );
-    // dimensions does not pass a transfer array
-    expect(postFn.mock.calls[0][1]).toBeUndefined();
-  });
-
-  // ── unknown command ─────────────────────────────────────────────────────────
-
-  it("unknown command: throws an error", async () => {
-    await expect(
-      handleMessage({ cmd: "invalid", imageData: new Uint8Array(), params: {} }, postFn)
-    ).rejects.toThrow("Unknown command: invalid");
-  });
-
-  // ── init called only once ───────────────────────────────────────────────────
-
-  it("init is called once across multiple invocations", async () => {
-    await handleMessage(
-      { cmd: "dimensions", imageData: new Uint8Array(), params: {} },
-      postFn
-    );
-    expect(postFn).toHaveBeenCalled();
-  });
+  self.postMessage = (reply) => replies.push(reply);
+  await import("../worker.js");
+  photo = { width: 320, height: 200 };
 });
 
-// ── self.onmessage handler ────────────────────────────────────────────────────
-
-describe("self.onmessage (worker message routing)", () => {
-  let postSpy;
-
-  beforeEach(() => {
-    // Stub self.postMessage with a plain mock — jsdom's window.postMessage
-    // requires a targetOrigin argument, but worker postMessage does not.
-    postSpy = vi.fn();
-    vi.stubGlobal("postMessage", postSpy);
-    vi.clearAllMocks();
-    mockInit.mockResolvedValue(undefined);
-    mockGenerateColoringPage.mockReturnValue(new Uint8Array([9, 8, 7]));
-    mockGeneratePuzzleEffect.mockReturnValue(new Uint8Array([4, 5, 6]));
-    mockGetImageDimensions.mockReturnValue(new Uint32Array([100, 80]));
+describe("worker", () => {
+  it("draws a colouring page with a line where the photo changes and white paper elsewhere", async () => {
+    expect(await post({ file: photo })).not.toHaveProperty("error");
+    const { bitmap } = (await post({ request: { ...COLORING, full: false } })).result;
+    expect(bitmap.width).toBe(1600);
+    expect(bitmap.width / bitmap.height).toBeCloseTo(320 / 200, 2);
+    const shade = (x) => bitmap.data[(500 * 1600 + x) * 4];
+    expect(shade(400)).toBe(255);
+    expect(shade(1200)).toBe(255);
+    const middle = Array.from({ length: 40 }, (_, i) => shade(780 + i));
+    expect(Math.min(...middle)).toBeLessThan(40);
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  it("saves a colouring page that fills A4 at 300 dpi", async () => {
+    const { result } = await post({ request: { ...COLORING, full: true } });
+    expect(result.width).toBe(3508);
+    expect(result.blob).toBeTruthy();
   });
 
-  it("routes coloring command and posts result with id", async () => {
-    await self.onmessage({
-      data: {
-        id: 42,
-        cmd: "coloring",
-        imageData: new Uint8Array([0]),
-        params: {
-          blur_sigma: 1.4,
-          edge_low: 0.2,
-          edge_high: 0.6,
-          line_thickness: 1,
-          invert: true,
-        },
-      },
-    });
-
-    expect(postSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 42, result: expect.any(Uint8Array) }),
-      expect.any(Array)
-    );
+  it("cuts the pieces it says it cuts, in the chosen colour", async () => {
+    const { bitmap, grid } = (await post({ request: { ...PUZZLE, full: false } })).result;
+    expect(grid.count).toBe(grid.cols * grid.rows);
+    expect(Math.abs(grid.count - 48)).toBeLessThan(8);
+    let red = 0;
+    for (let i = 0; i < bitmap.data.length; i += 4) {
+      if (bitmap.data[i] > 150 && bitmap.data[i + 1] < 60) red += 1;
+    }
+    expect(red).toBeGreaterThan(200);
   });
 
-  it("posts error with id when command throws", async () => {
-    mockGenerateColoringPage.mockImplementation(() => {
-      throw new Error("WASM processing failed");
-    });
-
-    await self.onmessage({
-      data: {
-        id: 99,
-        cmd: "coloring",
-        imageData: new Uint8Array([0]),
-        params: {},
-      },
-    });
-
-    expect(postSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 99, error: expect.stringContaining("WASM processing failed") }),
-      expect.any(Array)
-    );
+  it("handles a photo of any shape", async () => {
+    for (const [width, height] of [
+      [1, 1],
+      [3, 900],
+      [2000, 2],
+    ]) {
+      await post({ file: { width, height } });
+      for (const request of [COLORING, PUZZLE]) {
+        expect(await post({ request: { ...request, full: false } })).not.toHaveProperty("error");
+      }
+    }
   });
 
-  it("posts error with id for unknown command", async () => {
-    await self.onmessage({
-      data: { id: 55, cmd: "nope", imageData: new Uint8Array(), params: {} },
-    });
-
-    expect(postSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 55, error: expect.stringContaining("Unknown command") }),
-      expect.any(Array)
-    );
+  it("shrinks a photo too large for a phone's memory", async () => {
+    await post({ file: { width: 8192, height: 1024 } });
+    const { result } = await post({ request: { ...PUZZLE, full: true } });
+    expect([result.width, result.height]).toEqual([4096, 512]);
   });
 
-  it("routes dimensions command — transfer falls back to []", async () => {
-    await self.onmessage({
-      data: { id: 7, cmd: "dimensions", imageData: new Uint8Array([0]), params: {} },
-    });
+  it("keeps the last photo when the next file is not a picture", async () => {
+    await post({ file: photo });
+    expect((await post({ file: { broken: true } })).error).toContain("cannot decode");
+    const { result } = await post({ request: { ...PUZZLE, full: true } });
+    expect([result.width, result.height]).toEqual([320, 200]);
+  });
 
-    expect(postSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 7, dims: [100, 80] }),
-      [] // transfer ?? [] → [] because dimensions postFn omits the transfer arg
-    );
+  it("answers in the order asked, however long a photo takes to decode", async () => {
+    replies.length = 0;
+    self.onmessage({ data: { id: 1, file: photo } });
+    self.onmessage({ data: { id: 2, request: { ...PUZZLE, full: false } } });
+    self.onmessage({ data: { id: 3, file: { broken: true } } });
+    await vi.waitFor(() => expect(replies).toHaveLength(3));
+    expect(replies.map(({ id }) => id)).toEqual([1, 2, 3]);
   });
 });

@@ -1,43 +1,144 @@
-use image::{GrayImage, ImageBuffer, RgbaImage};
+use crate::areas::{Areas, Merge};
+use crate::canvas::{LINE_WIDTHS, Point};
+use crate::{Mask, Picture, color, fit, outline};
 
-use crate::{blur::gaussian_blur, edge::canny, morphology::dilate, utils::to_grayscale_f32};
+const WORK: usize = 900;
 
-pub struct ColoringParams {
-    pub blur_sigma: f32,
-    pub edge_low: f32,
-    pub edge_high: f32,
-    pub line_thickness: u8,
-    /// true = black lines on white background (standard coloring page)
-    pub invert: bool,
+struct Level {
+    blur: f32,
+    range: f32,
+    ease: f32,
+    merge: Merge,
 }
 
-impl Default for ColoringParams {
-    fn default() -> Self {
-        Self {
-            blur_sigma: 1.4,
-            edge_low: 0.2,
-            edge_high: 0.6,
-            line_thickness: 1,
-            invert: true,
+const LEVELS: [Level; 3] = [
+    Level {
+        blur: 3.4,
+        range: 0.13,
+        ease: 5.0,
+        merge: Merge {
+            worth: 0.10,
+            smallest: 260.0,
+            most: 45,
+            vote: 4,
+        },
+    },
+    Level {
+        blur: 2.6,
+        range: 0.11,
+        ease: 4.0,
+        merge: Merge {
+            worth: 0.045,
+            smallest: 130.0,
+            most: 110,
+            vote: 3,
+        },
+    },
+    Level {
+        blur: 1.9,
+        range: 0.10,
+        ease: 3.0,
+        merge: Merge {
+            worth: 0.020,
+            smallest: 70.0,
+            most: 220,
+            vote: 2,
+        },
+    },
+];
+
+pub struct LineArt {
+    areas: Areas,
+    curves: Vec<Vec<Point>>,
+    solid: Vec<bool>,
+}
+
+impl LineArt {
+    pub fn of(photo: &Picture, detail: usize) -> LineArt {
+        let level = &LEVELS[detail];
+        let (width, height) = fit(photo.width, photo.height, WORK);
+        let mut lab = color::to_lab(photo, width, height);
+        let light: Vec<f32> = lab.iter().map(|p| p[0]).collect();
+        color::stretch(&mut lab);
+        let lab = color::smooth(&lab, width, height, level.blur, level.range);
+        let areas = Areas::of(&lab, width, height, &level.merge);
+        LineArt {
+            curves: outline::trace(&areas, level.ease),
+            solid: black_lines(&areas, &light),
+            areas,
         }
+    }
+
+    pub fn draw(&self, line: usize, long_side: usize) -> Picture {
+        let (width, height) = fit(self.areas.width, self.areas.height, long_side);
+        let zoom = long_side as f32 / self.areas.width.max(self.areas.height) as f32;
+        let radius = long_side as f32 * LINE_WIDTHS[line] / 2.0;
+        let mut mask = Mask::new(width, height);
+        let along = |v: usize, side: usize| ((v as f32 / zoom) as usize).min(side - 1);
+        for (i, ink) in mask.ink.iter_mut().enumerate() {
+            let (x, y) = (i % width, i / width);
+            let at = along(y, self.areas.height) * self.areas.width + along(x, self.areas.width);
+            if self.solid[self.areas.labels[at] as usize] {
+                *ink = 255;
+            }
+        }
+        let inside = |v: f32, side: usize| v.min(side as f32 - radius).max(radius);
+        for curve in &self.curves {
+            let path: Vec<Point> = curve
+                .iter()
+                .map(|&(x, y)| (inside(x * zoom, width), inside(y * zoom, height)))
+                .collect();
+            mask.stroke(&path, radius);
+        }
+        let rgba = mask.ink.iter().flat_map(|&ink| {
+            let v = 255 - ink;
+            [v, v, v, 255]
+        });
+        Picture {
+            width,
+            height,
+            rgba: rgba.collect(),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn count(&self) -> usize {
+        self.areas.count
     }
 }
 
-pub fn process(image: &RgbaImage, params: &ColoringParams) -> GrayImage {
-    let (w, h) = image.dimensions();
-
-    let gray = to_grayscale_f32(image);
-    let blurred = gaussian_blur(&gray, w, h, params.blur_sigma);
-    let edges = canny(&blurred, w, h, params.edge_low, params.edge_high);
-    let thickened_edges = dilate(&edges, w, h, params.line_thickness);
-    let final_buf: Vec<u8> = if params.invert {
-        thickened_edges.iter().map(|&v| 255 - v).collect()
-    } else {
-        thickened_edges
-    };
-    ImageBuffer::from_raw(w, h, final_buf).expect("buffer size mismatch")
+fn black_lines(areas: &Areas, light: &[f32]) -> Vec<bool> {
+    const FAR: usize = 4;
+    #[derive(Clone, Default)]
+    struct Tally {
+        size: f32,
+        light: f32,
+        edge: f32,
+        lighter: f32,
+        around: f32,
+    }
+    let mut tally = vec![Tally::default(); areas.count];
+    for (i, &label) in areas.labels.iter().enumerate() {
+        let own = &mut tally[label as usize];
+        own.size += 1.0;
+        own.light += light[i];
+        own.edge += (areas.neighbours(i))
+            .filter(|&j| areas.labels[j] != label)
+            .count() as f32;
+        let (x, y) = (i % areas.width, i / areas.width);
+        let far = [
+            i - x.min(FAR),
+            i + FAR.min(areas.width - 1 - x),
+            i - y.min(FAR) * areas.width,
+            i + FAR.min(areas.height - 1 - y) * areas.width,
+        ];
+        for j in far.into_iter().filter(|&j| areas.labels[j] != label) {
+            own.around += 1.0;
+            own.lighter += f32::from(light[j] - light[i] > 0.2);
+        }
+    }
+    tally
+        .iter()
+        .map(|t| t.light < t.size * 0.3 && t.size < t.edge * 8.0 && t.lighter > t.around * 0.75)
+        .collect()
 }
-
-#[cfg(test)]
-#[path = "coloring_tests.rs"]
-mod tests;

@@ -2,27 +2,25 @@
   "name": "pintu-web",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@10.29.2",
+  "packageManager": "pnpm@11.5.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node -e \"const fs=require('node:fs');const p=require('node:path');const base=p.dirname(process.env.npm_package_json);fs.rmSync(p.join(base,'dist','pkg'),{recursive:true,force:true});fs.cpSync(p.join(base,'pkg'),p.join(base,'dist','pkg'),{recursive:true});\"",
+    "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "lint": "eslint --fix --quiet",
-    "format": "prettier --write '*.{ts,tsx,css,json,html,js}' --log-level error",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "lint": "eslint . && prettier --check '*.{js,css,html,json}' 'tests/*.js'",
+    "format": "prettier --write '*.{js,css,html,json}' 'tests/*.js' --log-level error"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^2.0.0",
     "eslint": "^10.2.0",
+    "globals": "^16.0.0",
     "jsdom": "^29.0.1",
     "prettier": "^3.8.2",
     "vite": "^5.0.0",
-    "vite-plugin-top-level-await": "^1.4.0",
-    "vite-plugin-wasm": "^3.3.0",
     "vitest": "^2.0.0"
   }
 }

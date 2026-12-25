@@ -1,0 +1,3 @@
+[tools]
+"github:wasm-bindgen/wasm-bindgen" = "0.2.130"
+"github:WebAssembly/binaryen" = { version = "133", version_prefix = "version_" }

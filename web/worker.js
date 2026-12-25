@@ -1,66 +1,49 @@
-import init, {
-  generate_coloring_page,
-  generate_puzzle_effect,
-  get_image_dimensions,
-} from "./pkg/pintu_core.js";
+import init, { Studio } from "./pkg/pintu_core.js";
+import { render } from "./render.js";
 
-let ready = false;
+const LONGEST_SIDE = 4096;
 
-async function ensureInit() {
-  if (!ready) {
-    await init();
-    ready = true;
-  }
+const loaded = init();
+let studio = null;
+
+async function open(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = new OffscreenCanvas(width, height).getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, width, height);
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const { data } = context.getImageData(0, 0, width, height);
+  studio?.free();
+  studio = new Studio(width, height, new Uint8Array(data.buffer));
 }
 
-// Exported for testing — allows injecting a mock WASM module.
-export async function handleMessage({ cmd, imageData, params }, postFn) {
-  await ensureInit();
-
-  if (cmd === "coloring") {
-    const result = generate_coloring_page(
-      imageData,
-      params.blur_sigma,
-      params.edge_low,
-      params.edge_high,
-      params.line_thickness,
-      params.invert,
-    );
-    postFn({ result }, [result.buffer]);
-  } else if (cmd === "puzzle") {
-    const result = generate_puzzle_effect(
-      imageData,
-      params.rows,
-      params.cols,
-      params.tab_size,
-      params.complexity,
-      params.border_width,
-      params.border_color_r,
-      params.border_color_g,
-      params.border_color_b,
-      params.shadow_strength,
-      params.jitter,
-      params.seed,
-    );
-    postFn({ result }, [result.buffer]);
-  } else if (cmd === "dimensions") {
-    const dims = get_image_dimensions(imageData);
-    postFn({ dims: Array.from(dims) });
-  } else {
-    throw new Error(`Unknown command: ${cmd}`);
-  }
+async function make(request) {
+  const { picture, grid } = render(studio, request);
+  const { width, height } = picture;
+  const canvas = new OffscreenCanvas(width, height);
+  const pixels = new Uint8ClampedArray(picture.into_rgba().buffer);
+  canvas.getContext("2d").putImageData(new ImageData(pixels, width, height), 0, 0);
+  return request.full
+    ? { blob: await canvas.convertToBlob(), width, height }
+    : { bitmap: canvas.transferToImageBitmap(), grid };
 }
 
-// Wire up the worker message handler in the actual Worker environment.
-// In tests, `self` is the jsdom window, not a DedicatedWorkerGlobalScope,
-// so this block still executes but postMessage goes to the mocked self.
-self.onmessage = async (e) => {
-  const { id, cmd, imageData, params } = e.data;
+async function answer({ id, file, request }) {
   try {
-    await handleMessage({ cmd, imageData, params }, (data, transfer) => {
-      self.postMessage({ id, ...data }, transfer ?? []);
-    });
-  } catch (err) {
-    self.postMessage({ id, error: err.toString() }, []);
+    await loaded;
+    const result = file ? await open(file) : await make(request);
+    self.postMessage({ id, result }, result?.bitmap ? [result.bitmap] : []);
+  } catch (error) {
+    self.postMessage({ id, error: String(error) });
   }
+}
+
+let queue = Promise.resolve();
+
+self.onmessage = ({ data }) => {
+  queue = queue.then(() => answer(data));
 };
