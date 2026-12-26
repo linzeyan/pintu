@@ -38,7 +38,7 @@ there is no backend.
   made the previous settings stay visible; if it cannot be made, it is taken away.
 - A file the browser cannot decode is refused with a message, and the photo before it stays.
 - Printing turns the paper to match the picture.
-- The interface is in English and Traditional Chinese, and remembers the choice.
+- The interface is in English and Traditional Chinese, and remembers the choice if the browser lets it.
 
 ## How it is built
 

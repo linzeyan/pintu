@@ -1,6 +1,6 @@
 use crate::areas::{Areas, Merge};
-use crate::canvas::{LINE_WIDTHS, Point};
-use crate::{Mask, Picture, color, fit, outline};
+use crate::canvas::{LINE_WIDTHS, Point, Strip};
+use crate::{Mask, Picture, color, fit, outline, smooth};
 
 const WORK: usize = 900;
 
@@ -60,7 +60,7 @@ impl LineArt {
         let mut lab = color::to_lab(photo, width, height);
         let light: Vec<f32> = lab.iter().map(|p| p[0]).collect();
         color::stretch(&mut lab);
-        let lab = color::smooth(&lab, width, height, level.blur, level.range);
+        let lab = smooth::smooth(&lab, width, height, level.blur, level.range);
         let areas = Areas::of(&lab, width, height, &level.merge);
         LineArt {
             curves: outline::trace(&areas, level.ease),
@@ -69,14 +69,18 @@ impl LineArt {
         }
     }
 
-    pub fn draw(&self, line: usize, long_side: usize) -> Picture {
-        let (width, height) = fit(self.areas.width, self.areas.height, long_side);
+    pub fn size(&self, long_side: usize) -> (usize, usize) {
+        fit(self.areas.width, self.areas.height, long_side)
+    }
+
+    pub fn draw(&self, line: usize, long_side: usize, strip: Strip) -> Vec<u8> {
+        let (width, height) = self.size(long_side);
         let zoom = long_side as f32 / self.areas.width.max(self.areas.height) as f32;
         let radius = long_side as f32 * LINE_WIDTHS[line] / 2.0;
-        let mut mask = Mask::new(width, height);
+        let mut mask = Mask::new(strip);
         let along = |v: usize, side: usize| ((v as f32 / zoom) as usize).min(side - 1);
         for (i, ink) in mask.ink.iter_mut().enumerate() {
-            let (x, y) = (i % width, i / width);
+            let (x, y) = (i % width, strip.top + i / width);
             let at = along(y, self.areas.height) * self.areas.width + along(x, self.areas.width);
             if self.solid[self.areas.labels[at] as usize] {
                 *ink = 255;
@@ -90,15 +94,12 @@ impl LineArt {
                 .collect();
             mask.stroke(&path, radius);
         }
-        let rgba = mask.ink.iter().flat_map(|&ink| {
+        let mut rgba = Vec::with_capacity(strip.pixels() * 4);
+        for ink in mask.ink {
             let v = 255 - ink;
-            [v, v, v, 255]
-        });
-        Picture {
-            width,
-            height,
-            rgba: rgba.collect(),
+            rgba.extend([v, v, v, 255]);
         }
+        rgba
     }
 
     #[cfg(test)]

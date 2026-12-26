@@ -19,10 +19,11 @@ class FakeWorker {
 
   async answer(reply = {}) {
     const { id, request } = this.sent.shift();
-    const picture = request?.full
-      ? { blob: new Blob(["png"]), width: 3508, height: 2480 }
-      : { bitmap: { width: 16, height: 9 }, grid: { cols: 8, rows: 6, count: 48 } };
-    this.onmessage({ data: { id, result: request ? picture : undefined, ...reply } });
+    const picture = { bitmap: { width: 16, height: 9 }, grid: { cols: 8, rows: 6, count: 48 } };
+    const file = { blob: new Blob(["png"]), width: 3508, height: 2480 };
+    const thumb = { bitmap: { width: 108, height: 108 } };
+    const result = request ? (request.full ? file : picture) : thumb;
+    this.onmessage({ data: { id, result, ...reply } });
     await tick();
     return request;
   }
@@ -76,6 +77,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("a browser that keeps nothing", () => {
+  it("fb20261226b: still works, and changes language for this visit", async () => {
+    document.documentElement.innerHTML = html;
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    startApp(worker);
+    expect($("#pick").textContent).toBe("Choose a photo");
+    $("#language").value = "zh-TW";
+    $("#language").dispatchEvent(new Event("change"));
+    expect($("#pick").textContent).toBe("選一張照片");
+  });
+});
+
 describe("opening a photo", () => {
   it("shows only the invitation until there is a photo", async () => {
     expect($("#welcome").hidden).toBe(false);
@@ -92,14 +107,21 @@ describe("opening a photo", () => {
     expect(document.activeElement.name).toBe("mode");
   });
 
-  it("can open the same file again", async () => {
+  it("fb20261226a: shows a small copy of the photo, never the file a browser would decode whole", async () => {
+    await openPhoto();
+    expect($("#original").width).toBe(108);
+    expect(drawn).toContain("original");
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("fb20261225f: can open the same file again", async () => {
     await openPhoto();
     expect($("#file").value).toBe("");
     choose("cow.jpg");
     expect(worker.sent[0].file.name).toBe("cow.jpg");
   });
 
-  it("takes a photo dropped anywhere instead of leaving the page", async () => {
+  it("fb20261225g: takes a photo dropped anywhere instead of leaving the page", async () => {
     const over = transfer("dragover", "dataTransfer", []);
     $("header").dispatchEvent(over);
     expect(over.defaultPrevented).toBe(true);
@@ -156,7 +178,7 @@ describe("opening a photo", () => {
 });
 
 describe("changing options", () => {
-  it("skips the choices passed over while a picture is being made", async () => {
+  it("fb20261225h: skips the choices passed over while a picture is being made", async () => {
     await openPhoto();
     await pick("#coloring-options input[name=detail][value='0']");
     await pick("#coloring-options input[name=line][value='0']");
@@ -170,7 +192,7 @@ describe("changing options", () => {
     expect($("#table").getAttribute("aria-busy")).toBe("false");
   });
 
-  it("does not offer the colouring page as a puzzle", async () => {
+  it("fb20261225e: does not offer the colouring page as a puzzle", async () => {
     await openPhoto();
     await pick("#mode input[value=puzzle]");
     expect($("#page-coloring").hidden).toBe(true);

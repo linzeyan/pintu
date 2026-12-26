@@ -1,5 +1,5 @@
 use crate::puzzle::Dice;
-use crate::testing::{dark_runs, paint, pixel, white_areas};
+use crate::testing::{dark_runs, paint, pixel, white_areas, whole};
 use crate::{Picture, Studio, coloring::LineArt};
 
 const SKY: [u8; 3] = [150, 200, 240];
@@ -29,8 +29,8 @@ fn noisy(mut base: impl FnMut(f32, f32) -> [u8; 3], amount: f32) -> Picture {
 }
 
 #[test]
-fn every_shape_becomes_its_own_closed_area() {
-    let page = Studio::new(600, 400, landscape(600, 400).rgba).coloring(1, 0, 1600);
+fn fb20261225a_every_shape_becomes_its_own_closed_area() {
+    let page = whole(&Studio::new(600, 400, landscape(600, 400).rgba).coloring(1, 0, 1600));
     assert_eq!(white_areas(&page), 3);
 }
 
@@ -59,12 +59,12 @@ fn a_black_outline_stays_one_line() {
         r if r > 190.0 => [17, 17, 17],
         _ => SUN,
     });
-    let page = Studio::new(600, 600, ring.rgba).coloring(1, 0, 1600);
+    let page = whole(&Studio::new(600, 600, ring.rgba).coloring(1, 0, 1600));
     assert_eq!(dark_runs(&page, 800) - FRAME_RUNS, 2);
 }
 
 #[test]
-fn the_same_picture_gives_the_same_page_at_any_resolution() {
+fn fb20261225b_the_same_picture_gives_the_same_page_at_any_resolution() {
     let sizes = [(300, 200), (900, 600), (2700, 1800)];
     let counts = sizes.map(|(w, h)| LineArt::of(&landscape(w, h), 1).count());
     assert_eq!(counts, [3, 3, 3]);
@@ -87,7 +87,7 @@ fn more_detail_never_means_fewer_areas() {
 fn line_thickness_keeps_its_share_of_the_page() {
     let mut studio = Studio::new(600, 400, landscape(600, 400).rgba);
     let mut hill_line = |line, long_side| {
-        let page = studio.coloring(1, line, long_side);
+        let page = whole(&studio.coloring(1, line, long_side));
         let x = page.width / 2;
         let middle = page.height / 2..page.height * 9 / 10;
         middle.filter(|&y| pixel(&page, x, y)[0] < 128).count() as f32 / long_side as f32

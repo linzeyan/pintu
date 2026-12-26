@@ -6,13 +6,13 @@ const A4_SIDE_AT_300_DPI = 3508;
 export function render(studio, { mode, options, full }) {
   if (mode === "coloring") {
     const side = full ? A4_SIDE_AT_300_DPI : PREVIEW_SIDE;
-    return { picture: studio.coloring(options.detail, options.line, side) };
+    return { sheet: studio.coloring(options.detail, options.line, side) };
   }
   const { pieces, wobble, depth, line, color, seed } = options;
   const [cols, rows] = studio.grid(PIECES[pieces]);
   const ink = parseInt(color.slice(1), 16);
   return {
-    picture: studio.puzzle(PIECES[pieces], wobble, depth, line, ink, seed, full),
+    sheet: studio.puzzle(PIECES[pieces], wobble, depth, line, ink, seed, full),
     grid: { cols, rows, count: cols * rows },
   };
 }

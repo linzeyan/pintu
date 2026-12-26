@@ -4,36 +4,20 @@ mod color;
 mod coloring;
 mod outline;
 mod puzzle;
+mod smooth;
 
-use canvas::Mask;
+use canvas::{Mask, Strip};
 use coloring::LineArt;
+use puzzle::{Cuts, Style};
+use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
 const PREVIEW: usize = 1600;
 
-#[wasm_bindgen]
-#[derive(Clone)]
 pub struct Picture {
     width: usize,
     height: usize,
     rgba: Vec<u8>,
-}
-
-#[wasm_bindgen]
-impl Picture {
-    #[wasm_bindgen(getter)]
-    pub fn width(&self) -> usize {
-        self.width
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn height(&self) -> usize {
-        self.height
-    }
-
-    pub fn into_rgba(self) -> Vec<u8> {
-        self.rgba
-    }
 }
 
 impl Picture {
@@ -62,11 +46,48 @@ fn fit(width: usize, height: usize, long_side: usize) -> (usize, usize) {
     (side(width), side(height))
 }
 
+enum Drawing {
+    Page(Rc<LineArt>, usize),
+    Puzzle(Rc<Picture>, Cuts, Style),
+}
+
+#[wasm_bindgen]
+pub struct Sheet {
+    width: usize,
+    height: usize,
+    drawing: Drawing,
+}
+
+#[wasm_bindgen]
+impl Sheet {
+    #[wasm_bindgen(getter)]
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn height(&self) -> usize {
+        self.height
+    }
+
+    pub fn rgba(&self, top: usize, rows: usize) -> Vec<u8> {
+        let strip = Strip {
+            width: self.width,
+            top,
+            rows: rows.min(self.height - top),
+        };
+        match &self.drawing {
+            Drawing::Page(art, line) => art.draw(*line, self.width.max(self.height), strip),
+            Drawing::Puzzle(photo, cuts, style) => puzzle::draw(photo, cuts, style, strip),
+        }
+    }
+}
+
 #[wasm_bindgen]
 pub struct Studio {
-    photo: Picture,
-    preview: Option<Picture>,
-    art: [Option<LineArt>; 3],
+    photo: Rc<Picture>,
+    preview: Rc<Picture>,
+    art: [Option<Rc<LineArt>>; 3],
 }
 
 #[wasm_bindgen]
@@ -74,12 +95,16 @@ impl Studio {
     #[wasm_bindgen(constructor)]
     pub fn new(width: usize, height: usize, rgba: Vec<u8>) -> Studio {
         assert_eq!(rgba.len(), width * height * 4);
-        let photo = Picture {
+        let photo = Rc::new(Picture {
             width,
             height,
             rgba,
+        });
+        let preview = if photo.long_side() > PREVIEW {
+            Rc::new(photo.shrink(PREVIEW))
+        } else {
+            photo.clone()
         };
-        let preview = (photo.long_side() > PREVIEW).then(|| photo.shrink(PREVIEW));
         Studio {
             photo,
             preview,
@@ -87,11 +112,16 @@ impl Studio {
         }
     }
 
-    pub fn coloring(&mut self, detail: usize, line: usize, long_side: usize) -> Picture {
-        let source = self.preview.as_ref().unwrap_or(&self.photo);
-        self.art[detail]
-            .get_or_insert_with(|| LineArt::of(source, detail))
-            .draw(line, long_side)
+    pub fn coloring(&mut self, detail: usize, line: usize, long_side: usize) -> Sheet {
+        let art = self.art[detail]
+            .get_or_insert_with(|| Rc::new(LineArt::of(&self.preview, detail)))
+            .clone();
+        let (width, height) = art.size(long_side);
+        Sheet {
+            width,
+            height,
+            drawing: Drawing::Page(art, line),
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -104,13 +134,16 @@ impl Studio {
         color: u32,
         seed: u32,
         full: bool,
-    ) -> Picture {
-        let source = match &self.preview {
-            Some(preview) if !full => preview,
-            _ => &self.photo,
-        };
-        let cuts = puzzle::cut(source.width, source.height, pieces, wobble, seed);
-        puzzle::draw(source, &cuts, depth, line, color)
+    ) -> Sheet {
+        let photo = if full { &self.photo } else { &self.preview }.clone();
+        let (width, height) = (photo.width, photo.height);
+        let cuts = puzzle::cut(width, height, pieces, wobble, seed);
+        let style = Style { depth, line, color };
+        Sheet {
+            width,
+            height,
+            drawing: Drawing::Puzzle(photo, cuts, style),
+        }
     }
 
     pub fn grid(&self, pieces: usize) -> Vec<usize> {

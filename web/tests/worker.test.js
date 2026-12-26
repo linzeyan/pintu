@@ -22,14 +22,15 @@ class FakeCanvas {
         }
         return { data };
       },
-      putImageData: (image) => {
-        this.image = image;
+      putImageData: ({ data }, x, y) => {
+        this.data ??= new Uint8ClampedArray(this.width * this.height * 4);
+        this.data.set(data, y * this.width * 4);
       },
     };
   }
 
   transferToImageBitmap() {
-    return { width: this.width, height: this.height, data: this.image.data };
+    return { width: this.width, height: this.height, data: this.data };
   }
 
   convertToBlob() {

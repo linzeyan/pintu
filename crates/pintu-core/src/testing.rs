@@ -1,4 +1,4 @@
-use crate::Picture;
+use crate::{Picture, Sheet};
 
 pub fn paint(width: usize, height: usize, mut color: impl FnMut(f32, f32) -> [u8; 3]) -> Picture {
     let mut rgba = Vec::with_capacity(width * height * 4);
@@ -53,4 +53,12 @@ pub fn dark_runs(page: &Picture, y: usize) -> usize {
         .map(|x| pixel(page, x, y)[0] < 128)
         .collect();
     usize::from(dark[0]) + dark.windows(2).filter(|pair| !pair[0] && pair[1]).count()
+}
+
+pub fn whole(sheet: &Sheet) -> Picture {
+    Picture {
+        width: sheet.width,
+        height: sheet.height,
+        rgba: sheet.rgba(0, sheet.height),
+    }
 }

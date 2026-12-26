@@ -1,4 +1,4 @@
-use crate::canvas::{LINE_WIDTHS, Point, near_segment};
+use crate::canvas::{LINE_WIDTHS, Point, Strip, near_segment};
 use crate::{Mask, Picture};
 
 pub struct Cuts {
@@ -86,36 +86,39 @@ fn bezier(a: Point, b: Point, c: Point, d: Point, t: f32) -> Point {
     (mix(a.0, b.0, c.0, d.0), mix(a.1, b.1, c.1, d.1))
 }
 
-pub fn draw(photo: &Picture, cuts: &Cuts, depth: f32, line: usize, color: u32) -> Picture {
-    let (width, height) = (photo.width, photo.height);
+pub struct Style {
+    pub depth: f32,
+    pub line: usize,
+    pub color: u32,
+}
+
+pub fn draw(photo: &Picture, cuts: &Cuts, style: &Style, strip: Strip) -> Vec<u8> {
     let bevel = cuts.cell * 0.09;
-    let mut nearest = vec![f32::MAX; width * height];
-    let mut light = vec![0i8; width * height];
-    let mut mask = Mask::new(width, height);
-    let radius = photo.long_side() as f32 * LINE_WIDTHS[line] / 2.0;
+    let mut nearest = vec![bevel; strip.pixels()];
+    let mut light = vec![0f32; strip.pixels()];
+    let mut mask = Mask::new(strip);
+    let radius = photo.long_side() as f32 * LINE_WIDTHS[style.line] / 2.0;
     for path in &cuts.paths {
         for pair in path.windows(2) {
-            near_segment(
-                width,
-                height,
-                pair[0],
-                pair[1],
-                bevel,
-                |i, distance, away| {
-                    if distance < nearest[i] {
-                        nearest[i] = distance;
-                        let facing = (away.0 + away.1) / distance.max(0.5) * 0.7;
-                        light[i] = (facing * (1.0 - distance / bevel).powi(2) * 127.0) as i8;
-                    }
-                },
-            );
+            near_segment(strip, pair[0], pair[1], bevel, |row, near| {
+                let light = &mut light[row.clone()];
+                for (x, (light, nearest)) in light.iter_mut().zip(&mut nearest[row]).enumerate() {
+                    let (distance, away) = near.at(x);
+                    let facing = (away.0 + away.1) / distance.max(0.5) * 0.7;
+                    let fade = 1.0 - distance / bevel;
+                    let closer = distance < *nearest;
+                    *light = if closer { facing * fade * fade } else { *light };
+                    *nearest = if closer { distance } else { *nearest };
+                }
+            });
         }
         mask.stroke(path, radius);
     }
-    let ink = [color >> 16, color >> 8, color].map(|v| f32::from(v as u8));
-    let mut rgba = photo.rgba.clone();
+    let ink = [style.color >> 16, style.color >> 8, style.color].map(|v| f32::from(v as u8));
+    let from = strip.top * strip.width * 4;
+    let mut rgba = photo.rgba[from..from + strip.pixels() * 4].to_vec();
     for (i, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        let glow = f32::from(light[i]) / 127.0 * depth;
+        let glow = light[i] * style.depth;
         let cover = f32::from(mask.ink[i]) / 255.0;
         for (value, ink) in pixel.iter_mut().zip(ink) {
             let v = f32::from(*value);
@@ -127,11 +130,7 @@ pub fn draw(photo: &Picture, cuts: &Cuts, depth: f32, line: usize, color: u32) -
             *value = (lit + (ink - lit) * cover + 0.5) as u8;
         }
     }
-    Picture {
-        width,
-        height,
-        rgba,
-    }
+    rgba
 }
 
 pub struct Dice(pub u32);

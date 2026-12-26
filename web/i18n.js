@@ -80,14 +80,26 @@ const TEXT = {
 
 const STORAGE_KEY = "pintu.locale";
 
+function savedLocale() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function detectLocale() {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = savedLocale();
   if (saved in TEXT) return saved;
   return navigator.language.toLowerCase().startsWith("zh") ? "zh-TW" : "en";
 }
 
 export function rememberLocale(locale) {
-  localStorage.setItem(STORAGE_KEY, locale);
+  try {
+    localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    return;
+  }
 }
 
 export function translator(locale) {

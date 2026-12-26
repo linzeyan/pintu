@@ -2,6 +2,8 @@ import init, { Studio } from "./pkg/pintu_core.js";
 import { render } from "./render.js";
 
 const LONGEST_SIDE = 4096;
+const THUMB_SIDE = 108;
+const STRIP_ROWS = 256;
 
 const loaded = init();
 let studio = null;
@@ -11,25 +13,46 @@ async function open(file) {
   const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
   const height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = new OffscreenCanvas(width, height).getContext("2d");
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   context.fillStyle = "#fff";
   context.fillRect(0, 0, width, height);
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
+  const side = Math.min(width, height);
+  const thumb = await createImageBitmap(
+    canvas,
+    (width - side) / 2,
+    (height - side) / 2,
+    side,
+    side,
+    {
+      resizeWidth: THUMB_SIDE,
+      resizeHeight: THUMB_SIDE,
+      resizeQuality: "high",
+    },
+  );
   const { data } = context.getImageData(0, 0, width, height);
+  canvas.width = 0;
   studio?.free();
   studio = new Studio(width, height, new Uint8Array(data.buffer));
+  return { bitmap: thumb };
 }
 
 async function make(request) {
-  const { picture, grid } = render(studio, request);
-  const { width, height } = picture;
+  const { sheet, grid } = render(studio, request);
+  const { width, height } = sheet;
   const canvas = new OffscreenCanvas(width, height);
-  const pixels = new Uint8ClampedArray(picture.into_rgba().buffer);
-  canvas.getContext("2d").putImageData(new ImageData(pixels, width, height), 0, 0);
-  return request.full
-    ? { blob: await canvas.convertToBlob(), width, height }
-    : { bitmap: canvas.transferToImageBitmap(), grid };
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  for (let top = 0; top < height; top += STRIP_ROWS) {
+    const pixels = new Uint8ClampedArray(sheet.rgba(top, STRIP_ROWS).buffer);
+    context.putImageData(new ImageData(pixels, width), 0, top);
+  }
+  sheet.free();
+  if (!request.full) return { bitmap: canvas.transferToImageBitmap(), grid };
+  const blob = await canvas.convertToBlob();
+  canvas.width = 0;
+  return { blob, width, height };
 }
 
 async function answer({ id, file, request }) {

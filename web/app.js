@@ -85,10 +85,14 @@ export function startApp(worker) {
     arrange();
   };
 
+  const paint = (canvas, bitmap) => {
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("bitmaprenderer").transferFromImageBitmap(bitmap);
+  };
+
   const show = (page, { bitmap, grid: cut }) => {
-    page.width = bitmap.width;
-    page.height = bitmap.height;
-    page.getContext("bitmaprenderer").transferFromImageBitmap(bitmap);
+    paint(page, bitmap);
     page.dataset.ready = "true";
     if (cut) grid = cut;
   };
@@ -122,21 +126,15 @@ export function startApp(worker) {
   const openPhoto = async (file) => {
     opening += 1;
     say(null);
-    let failed = false;
-    try {
-      await ask({ file });
-    } catch {
-      failed = true;
-    }
+    const opened = await ask({ file }).catch(() => null);
     opening -= 1;
-    if (failed) {
+    if (!opened) {
       say("error.open");
       return;
     }
     const first = !photo;
-    if (photo) URL.revokeObjectURL(photo.url);
-    photo = { name: file.name.replace(/\.[^.]*$/, ""), url: URL.createObjectURL(file) };
-    $("#original").src = photo.url;
+    photo = { name: file.name.replace(/\.[^.]*$/, "") };
+    paint($("#original"), opened.bitmap);
     for (const page of Object.values(pages)) delete page.dataset.ready;
     grid = null;
     arrange();
