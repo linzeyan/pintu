@@ -3,7 +3,17 @@ name: CI
 on:
   push:
     branches: [main]
+    paths: &inputs
+      - ".cargo/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "Makefile"
+      - "crates/**"
+      - "mise.toml"
+      - "web/**"
+      - ".github/workflows/ci.yml"
   pull_request:
+    paths: *inputs
 
 permissions:
   contents: read
