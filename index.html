@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffc83d" />
+    <title>Pintu：照片變著色頁、變拼圖</title>
+    <meta
+      name="description"
+      content="把照片變成著色頁或拼圖，下載或列印。照片只在你的裝置上處理。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Pintu：照片變著色頁、變拼圖" />
+    <meta
+      property="og:description"
+      content="把照片變成著色頁或拼圖，下載或列印。照片只在你的裝置上處理。"
+    />
+    <meta property="og:url" content="https://puzzle-coloring.pages.dev/" />
+    <meta property="og:image" content="https://puzzle-coloring.pages.dev/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <style id="paper"></style>
+    <script type="module" crossorigin src="/assets/index-B_lEDbfY.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dx5RhTkW.css">
+  </head>
+  <body data-mode="coloring">
+    <header>
+      <h1><img src="./icon.svg" alt="" width="32" height="32" />Pintu</h1>
+      <a href="https://linzeyan.github.io/support/" target="_blank" rel="noopener"></a>
+      <select id="language">
+        <option value="zh-TW">繁體中文</option>
+        <option value="en">English</option>
+      </select>
+    </header>
+
+    <main>
+      <section id="table">
+        <div id="welcome">
+          <svg id="scene" viewBox="0 0 400 300" aria-hidden="true">
+            <defs>
+              <g
+                id="cat"
+                stroke="#1b2145"
+                stroke-width="5"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <rect class="sky" x="-10" y="-10" width="420" height="320" stroke="none" />
+                <path class="hill" d="M-10 232Q120 186 230 226T410 214V310H-10Z" />
+                <circle class="sun" cx="62" cy="62" r="28" />
+                <path d="M250 262Q322 262 318 208T342 158" fill="none" stroke-width="24" />
+                <path
+                  class="tail"
+                  d="M250 262Q322 262 318 208T342 158"
+                  fill="none"
+                  stroke-width="14"
+                />
+                <ellipse class="fur" cx="200" cy="222" rx="86" ry="62" />
+                <path class="fur" d="M135 92L127 30 179 60ZM265 92L273 30 221 60Z" />
+                <ellipse class="fur" cx="200" cy="112" rx="80" ry="66" />
+                <path d="M179 130q10.5 12 21 0q10.5 12 21 0" fill="none" />
+                <path class="nose" d="M191 116h18l-9 11z" />
+                <circle cx="166" cy="104" r="6" fill="#1b2145" />
+                <circle cx="234" cy="104" r="6" fill="#1b2145" />
+              </g>
+              <clipPath id="painted-side">
+                <path
+                  d="M-10-10H200V196C200 212 212 212 218 206C238 192 256 212 250 230C244 248 226 246 218 238C212 232 200 234 200 248V310H-10Z"
+                />
+              </clipPath>
+            </defs>
+            <use href="#cat" />
+            <use href="#cat" class="painted" clip-path="url(#painted-side)" />
+            <path
+              d="M200-10V196C200 212 212 212 218 206C238 192 256 212 250 230C244 248 226 246 218 238C212 232 200 234 200 248V310"
+              fill="none"
+              stroke="#1b2145"
+              stroke-width="5"
+            />
+          </svg>
+          <h2 data-i18n="welcome.title"></h2>
+          <p data-i18n="welcome.privacy"></p>
+          <button id="pick" type="button" class="button primary" data-i18n="photo.pick"></button>
+        </div>
+        <canvas id="page-coloring" role="img" hidden></canvas>
+        <canvas id="page-puzzle" role="img" hidden></canvas>
+        <p id="busy" role="status" data-i18n="status.busy" hidden></p>
+        <p id="notice" role="alert" hidden></p>
+      </section>
+
+      <section id="tray" hidden>
+        <div id="mode" class="segments" role="radiogroup">
+          <label>
+            <input type="radio" name="mode" value="coloring" checked />
+            <span data-i18n="mode.coloring"></span>
+          </label>
+          <label>
+            <input type="radio" name="mode" value="puzzle" />
+            <span data-i18n="mode.puzzle"></span>
+          </label>
+        </div>
+
+        <form id="coloring-options">
+          <fieldset>
+            <legend data-i18n="coloring.detail"></legend>
+            <div class="segments">
+              <label>
+                <input type="radio" name="detail" value="0" />
+                <span data-i18n="coloring.detail.0"></span>
+              </label>
+              <label>
+                <input type="radio" name="detail" value="1" checked />
+                <span data-i18n="coloring.detail.1"></span>
+              </label>
+              <label>
+                <input type="radio" name="detail" value="2" />
+                <span data-i18n="coloring.detail.2"></span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="line"></legend>
+            <div class="segments">
+              <label>
+                <input type="radio" name="line" value="0" />
+                <span data-i18n="line.0"></span>
+              </label>
+              <label>
+                <input type="radio" name="line" value="1" checked />
+                <span data-i18n="line.1"></span>
+              </label>
+              <label>
+                <input type="radio" name="line" value="2" />
+                <span data-i18n="line.2"></span>
+              </label>
+            </div>
+          </fieldset>
+        </form>
+
+        <form id="puzzle-options" hidden>
+          <label class="slider">
+            <span data-i18n="puzzle.pieces"></span>
+            <output id="pieces-count" for="pieces"></output>
+            <input id="pieces" name="pieces" type="range" min="0" max="8" step="1" value="3" />
+          </label>
+          <fieldset>
+            <legend data-i18n="puzzle.shape"></legend>
+            <div class="segments">
+              <label>
+                <input type="radio" name="wobble" value="0" />
+                <span data-i18n="puzzle.shape.0"></span>
+              </label>
+              <label>
+                <input type="radio" name="wobble" value="0.04" checked />
+                <span data-i18n="puzzle.shape.1"></span>
+              </label>
+              <label>
+                <input type="radio" name="wobble" value="0.07" />
+                <span data-i18n="puzzle.shape.2"></span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="puzzle.depth"></legend>
+            <div class="segments">
+              <label>
+                <input type="radio" name="depth" value="0" />
+                <span data-i18n="puzzle.depth.0"></span>
+              </label>
+              <label>
+                <input type="radio" name="depth" value="0.5" checked />
+                <span data-i18n="puzzle.depth.1"></span>
+              </label>
+              <label>
+                <input type="radio" name="depth" value="0.9" />
+                <span data-i18n="puzzle.depth.2"></span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="line"></legend>
+            <div class="segments">
+              <label>
+                <input type="radio" name="line" value="0" checked />
+                <span data-i18n="line.0"></span>
+              </label>
+              <label>
+                <input type="radio" name="line" value="1" />
+                <span data-i18n="line.1"></span>
+              </label>
+              <label>
+                <input type="radio" name="line" value="2" />
+                <span data-i18n="line.2"></span>
+              </label>
+            </div>
+          </fieldset>
+          <div class="row">
+            <label class="color">
+              <input name="color" type="color" value="#262626" />
+              <span data-i18n="puzzle.color"></span>
+            </label>
+            <button id="shuffle" type="button" class="button">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M16 5.5A7 7 0 1 0 17 10M16.5 2.5v3.5H13" />
+              </svg>
+              <span data-i18n="puzzle.shuffle"></span>
+            </button>
+          </div>
+        </form>
+
+        <div id="actions">
+          <button id="change" type="button" class="button">
+            <canvas id="original"></canvas>
+            <span data-i18n="photo.change"></span>
+          </button>
+          <button id="print" type="button" class="button" data-i18n="action.print"></button>
+          <button
+            id="download"
+            type="button"
+            class="button primary"
+            data-i18n="action.download"
+          ></button>
+        </div>
+      </section>
+    </main>
+
+    <input id="file" type="file" accept="image/*" hidden />
+    <img id="print-sheet" alt="" />
+  </body>
+</html>
