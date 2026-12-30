@@ -1,0 +1,20 @@
+{
+  "name": "Pintu",
+  "short_name": "Pintu",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffc83d",
+  "theme_color": "#ffc83d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
